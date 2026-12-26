@@ -1,4 +1,5 @@
 import { BrowserWindow } from "electron";
+import { PRODUCT_NAME } from "../../shared/product-name";
 
 import { IPC_CHANNELS } from "../../shared/ipc-contract";
 import {
@@ -61,7 +62,7 @@ export function createMainWindow(options: {
   onNavigate: (url: string) => void;
 }): BrowserWindow {
   const win = new BrowserWindow({
-    title: "Octop",
+    title: PRODUCT_NAME,
     width: DEFAULT_WINDOW_SIZE.width,
     height: DEFAULT_WINDOW_SIZE.height,
     // The Dashboard stops being usable below its desktop breakpoint, so the

@@ -1,4 +1,5 @@
 import type { MenuItemConstructorOptions } from "electron";
+import { PRODUCT_NAME } from "../../shared/product-name";
 
 /**
  * Windows application menu. The transparent caption overlay hides the native
@@ -73,7 +74,7 @@ export function windowsAppMenuLabels(locale: string): WindowsAppMenuLabels {
       edit: "编辑",
       view: "视图",
       help: "帮助",
-      about: "关于 Octop",
+      about: `关于 ${PRODUCT_NAME}`,
     };
   }
   return {
@@ -81,7 +82,7 @@ export function windowsAppMenuLabels(locale: string): WindowsAppMenuLabels {
     edit: "Edit",
     view: "View",
     help: "Help",
-    about: "About Octop",
+    about: `About ${PRODUCT_NAME}`,
   };
 }
 

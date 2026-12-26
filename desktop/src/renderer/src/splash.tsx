@@ -29,13 +29,13 @@ function Splash() {
         <img
           className={`${styles.logo} ${styles.logoLight}`}
           src={startupLogo || logoDarkUrl}
-          alt="Octop"
+          alt="鼎呱呱"
           height={72}
         />
         <img
           className={`${styles.logo} ${styles.logoDark}`}
           src={startupLogo || logoWhiteUrl}
-          alt="Octop"
+          alt="鼎呱呱"
           height={72}
         />
         <p className={styles.status}>

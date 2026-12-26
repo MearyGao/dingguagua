@@ -28,6 +28,7 @@ import {
   type ShellUpdatePhase,
   type UpdateCheckResult,
 } from "../shared/ipc-contract";
+import { PRODUCT_NAME } from "../shared/product-name";
 import { createGitHubStar, isStarDashboard } from "./github-star";
 import { resolveAppVersion } from "./app-version";
 import { desktopLog, installDesktopLog } from "./log/desktop-log";
@@ -927,8 +928,10 @@ function showAboutDialog(version: string): void {
   });
   void dialog.showMessageBox({
     type: "info",
-    title: locale.toLowerCase().startsWith("zh") ? "关于 Octop" : "About Octop",
-    message: "Octop",
+    title: locale.toLowerCase().startsWith("zh")
+      ? `关于 ${PRODUCT_NAME}`
+      : `About ${PRODUCT_NAME}`,
+    message: PRODUCT_NAME,
     detail: formatAboutDetail({
       version,
       setup: windowsInstallScope(process.execPath),
@@ -1055,7 +1058,7 @@ async function installSystemTray(): Promise<void> {
   // The Linux panel wants a small PNG; a full app icon is dropped or drawn huge.
   trayIcon = process.platform === "linux" ? icon.resize({ width: 24, height: 24 }) : icon;
   const created = new Tray(trayIcon);
-  created.setToolTip("Octop");
+  created.setToolTip(PRODUCT_NAME);
   const labels = trayMenuLabels(app.getLocale());
   const menu = Menu.buildFromTemplate([
     { label: labels.show, click: () => revealAppWindow() },
@@ -1104,6 +1107,11 @@ function destroySystemTray(): void {
 }
 
 async function boot(): Promise<void> {
+  // Keep the existing settings directory while publishing the Chinese app name.
+  const userDataPath = app.getPath("userData");
+  app.setName(PRODUCT_NAME);
+  app.setPath("userData", userDataPath);
+
   const gotLock = app.requestSingleInstanceLock();
   if (!gotLock) {
     app.quit();
@@ -1150,7 +1158,7 @@ async function boot(): Promise<void> {
   desktopLog().info(`desktop ${appVersion} home=${octopHome}`);
   await installSystemTray();
   // The backend marks computer use turns under <home>/run; show the takeover overlay.
-  startComputerUseOverlay(octopHome, "Octop");
+  startComputerUseOverlay(octopHome, PRODUCT_NAME);
 
   // Local dev escape hatch: point at an already-extracted runtime (e.g. the one
   // `pnpm dev:runtime` writes to .dev-runtime) and skip bundling/extraction.

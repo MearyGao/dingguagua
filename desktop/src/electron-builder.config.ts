@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { macPrivacyExtendInfo, writeMacPrivacyLocalizations } from "./mac-privacy-plist";
+import { PRODUCT_NAME } from "./shared/product-name";
 
 // The Python release version is authoritative. electron-builder needs SemVer in
 // package metadata, while bundled runtime names keep the original PEP 440 value
@@ -21,7 +22,7 @@ if (!/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(electronVersion)) {
 const artifactName = process.env.OCTOP_PLATFORM
   ? `dingguagua-desktop-${process.env.OCTOP_PLATFORM}-${productVersion}.\${ext}`
   : `dingguagua-desktop-\${os}-\${arch}-\${version}.\${ext}`;
-const productName = "Octop";
+const productName = PRODUCT_NAME;
 
 export default {
   extraMetadata: { version: electronVersion },

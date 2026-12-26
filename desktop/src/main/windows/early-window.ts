@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain } from "electron";
+import { PRODUCT_NAME } from "../../shared/product-name";
 
 import type { StartupBranding } from "../storage/branding";
 import { EARLY_IPC } from "../../shared/early-ipc";
@@ -48,7 +49,7 @@ export function createEarlyWindow(options: EarlyWindowOptions): EarlyWindow {
   const mode = options.theme.mode;
 
   const win = new BrowserWindow({
-    title: "Octop",
+    title: PRODUCT_NAME,
     width: DEFAULT_WINDOW_SIZE.width,
     height: DEFAULT_WINDOW_SIZE.height,
     // Same floor as the Dashboard: this window becomes the Dashboard, so a
