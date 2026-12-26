@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import socket
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -235,21 +236,21 @@ def test_picked_desktop_down_drops_session_env(
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="X11 sockets are Unix only")
-def test_stale_x11_socket_is_not_a_desktop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_stale_x11_socket_is_not_a_desktop(monkeypatch: pytest.MonkeyPatch) -> None:
     real_path = ocu_launch.Path
-    sock_dir = tmp_path / "x11"
-    sock_dir.mkdir()
-    monkeypatch.setattr(
-        ocu_launch,
-        "Path",
-        lambda p: real_path(str(p).replace("/tmp/.X11-unix", str(sock_dir))),
-    )
-    assert not ocu_launch.display_socket_exists(":5")
-    stale = sock_dir / "X5"
-    stale.write_text("", encoding="utf-8")  # left behind by a dead server
-    assert not ocu_launch.display_socket_exists(":5")
-    stale.unlink()
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
-        server.bind(str(stale))
-        server.listen(1)
-        assert ocu_launch.display_socket_exists(":5")
+    with tempfile.TemporaryDirectory(prefix="octop-x11-", dir="/tmp") as temp_dir:
+        sock_dir = real_path(temp_dir)
+        monkeypatch.setattr(
+            ocu_launch,
+            "Path",
+            lambda p: real_path(str(p).replace("/tmp/.X11-unix", str(sock_dir))),
+        )
+        assert not ocu_launch.display_socket_exists(":5")
+        stale = sock_dir / "X5"
+        stale.write_text("", encoding="utf-8")  # left behind by a dead server
+        assert not ocu_launch.display_socket_exists(":5")
+        stale.unlink()
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+            server.bind(str(stale))
+            server.listen(1)
+            assert ocu_launch.display_socket_exists(":5")
