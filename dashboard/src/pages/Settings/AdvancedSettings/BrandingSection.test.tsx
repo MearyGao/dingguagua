@@ -360,7 +360,7 @@ it("saves a separate square desktop installer icon without changing the Logo", a
   expect(build).toBeEnabled();
   fireEvent.click(build);
   expect(open).toHaveBeenCalledWith(
-    "https://github.com/MearyGao/dingguagua/actions/workflows/octop-desktop.yml",
+    "https://gitee.com/drtx/dingguagua/ci",
     "_blank",
     "noopener,noreferrer",
   );
