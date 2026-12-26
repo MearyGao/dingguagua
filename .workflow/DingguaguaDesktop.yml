@@ -7,21 +7,28 @@ stages:
   strategy: naturally
   trigger: auto
   steps:
-  - step: execute@docker
+  - step: build@nodejs
     name: build_dashboard
     displayName: Node.js 20 构建前端
-    image: node:20-bookworm
-    command: |-
-      node --version
-      npm --version
-      npm --prefix dashboard ci --registry=https://registry.npmmirror.com
-      npm --prefix dashboard run build:prod
+    nodeVersion: 15.12.0
+    commands:
+    - curl -fsSL https://npmmirror.com/mirrors/node/v20.11.1/node-v20.11.1-linux-x64.tar.xz -o /tmp/node-v20.11.1-linux-x64.tar.xz
+    - tar -xJf /tmp/node-v20.11.1-linux-x64.tar.xz -C /tmp
+    - PATH=/tmp/node-v20.11.1-linux-x64/bin:$PATH node --version
+    - PATH=/tmp/node-v20.11.1-linux-x64/bin:$PATH npm --version
+    - PATH=/tmp/node-v20.11.1-linux-x64/bin:$PATH npm --prefix dashboard ci --registry=https://registry.npmmirror.com
+    - PATH=/tmp/node-v20.11.1-linux-x64/bin:$PATH npm --prefix dashboard run build:prod
     artifacts:
     - name: DASHBOARD_BUILD
-      path: /root/workspace/src/octop/dashboard
+      path:
+      - ./src/octop/dashboard
+      type: .tar.gz
     notify: []
     strategy:
       retry: "0"
+      resource:
+        cpu: "2"
+        memory: "4"
 triggers:
   trigger: manual
 notify: []
