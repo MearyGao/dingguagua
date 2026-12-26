@@ -7710,7 +7710,7 @@
     "cancel": "Cancel",
     "save": "Save branding",
     "buildDesktop": "Build desktop installers in Gitee Go",
-    "buildDesktopHint": "Configure and run the desktop installer pipeline in Gitee Go, then download the build artifacts.",
+    "buildDesktopHint": "Open the Gitee repository, configure and run the desktop installer pipeline in Gitee Go, then download the build artifacts.",
     "saved": "Branding saved. Other users will see it on refresh.",
     "invalid": "{{slot}} was not changed. Select a valid, static PNG, JPG or WebP.",
     "failed": "Could not save branding. Please try again.",

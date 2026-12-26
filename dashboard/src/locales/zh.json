@@ -7710,7 +7710,7 @@
     "cancel": "取消",
     "save": "保存品牌设置",
     "buildDesktop": "在 Gitee Go 构建桌面安装包",
-    "buildDesktopHint": "打开 Gitee Go 流水线页面，配置并运行桌面安装包构建，完成后从构建产物中下载。",
+    "buildDesktopHint": "打开 Gitee 仓库后，在 Gitee Go 中配置并运行桌面安装包构建，完成后从构建产物中下载。",
     "saved": "品牌设置已保存，其他用户刷新后生效",
     "invalid": "{{slot}}未替换。请选择有效的静态 PNG、JPG 或 WebP 图片。",
     "failed": "品牌设置保存失败，请重试。",
