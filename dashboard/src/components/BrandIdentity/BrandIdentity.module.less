@@ -1,0 +1,23 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--fn-text-primary);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+
+  img {
+    display: block;
+    flex-shrink: 0;
+    object-fit: contain;
+  }
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

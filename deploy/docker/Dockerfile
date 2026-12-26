@@ -45,7 +45,9 @@
 # ---------------------------------------------------------------------------
 # 阶段 1 — 前端构建
 # ---------------------------------------------------------------------------
-FROM node:20-slim AS frontend-builder
+ARG OCTOP_NODE_IMAGE=node:20-slim
+ARG OCTOP_PYTHON_IMAGE=python:3.12-slim
+FROM ${OCTOP_NODE_IMAGE} AS frontend-builder
 
 ARG NPM_REGISTRY=
 # Vite 生产打包在 rendering chunks 时峰值接近 2GB。2048 会在 GC 压力下以
@@ -75,10 +77,10 @@ RUN NODE_ENV=production NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_
 # ---------------------------------------------------------------------------
 # 阶段 2 — Python 运行时
 # ---------------------------------------------------------------------------
-FROM python:3.12-slim AS runtime
+FROM ${OCTOP_PYTHON_IMAGE} AS runtime
 
 LABEL maintainer="OrcaKit Team"
-LABEL org.opencontainers.image.title="Octop"
+LABEL org.opencontainers.image.title="dingguagua"
 LABEL org.opencontainers.image.description="Smarter self-hosted AI assistant — multi-user, multi-agent."
 LABEL org.opencontainers.image.source="https://github.com/TencentCloud/orca"
 LABEL org.opencontainers.image.licenses="MIT"

@@ -74,37 +74,23 @@
 
 // Mascot image shown above the greeting title
 .welcomeMascot {
-  width: 132px;
-  aspect-ratio: 352 / 320;
-  height: auto;
+  width: 128px;
+  height: 152px;
+  aspect-ratio: auto;
   object-fit: contain;
-  margin-bottom: -12px;
-  cursor: pointer;
+  margin-bottom: -16px;
   background: transparent;
-  transition: transform 0.18s ease;
-
-  &:hover {
-    transform: scale(1.04) translateY(-2px);
-  }
-
-  &:active {
-    transform: scale(0.94);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--fn-color-brand);
-    outline-offset: 4px;
-    border-radius: 12px;
-  }
 
   @media (max-width: 767px) {
-    width: 110px;
-    margin-bottom: -10px;
+    width: 105px;
+    height: 128px;
+    margin-bottom: -14px;
   }
 
   @media (min-width: 1200px) {
-    width: 172px;
-    margin-bottom: -16px;
+    width: 145px;
+    height: 172px;
+    margin-bottom: -18px;
   }
 }
 

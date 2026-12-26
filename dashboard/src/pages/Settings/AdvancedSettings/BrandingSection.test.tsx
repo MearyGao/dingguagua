@@ -13,14 +13,15 @@ import { appConfigApi, brandingApi } from "../../../api/modules/appConfig";
 import {
   applyBranding,
   defaultBranding,
-  wordmark,
+  brandMascot,
 } from "../../../context/branding";
 import AppVersionBadge from "../../../components/AppVersionBadge";
 import CurrentVersionBadge from "../../../components/CurrentVersionBadge";
 import { CHANNEL_ICONS } from "../../Agent/Channels/components/constants";
 import AppConfigPanel from "./AppConfigPanel";
 import BrandingSection from "./BrandingSection";
-import sidebar from "../../../layouts/Sidebar.module.less";
+import BrandIdentity from "../../../components/BrandIdentity";
+import WelcomeScreen from "../../Chat/components/WelcomeScreen";
 import * as crop from "./logoCrop";
 
 vi.mock("react-i18next", () => {
@@ -35,11 +36,14 @@ vi.mock("../../Agent/Workspace/components/CodeEditor", () => ({
 }));
 vi.mock("../../../api/modules/appConfig", () => ({
   appConfigApi: { get: vi.fn(), save: vi.fn(), saveRaw: vi.fn() },
-  brandingApi: { save: vi.fn() },
+  brandingApi: {
+    save: vi.fn(),
+  },
 }));
 vi.mock("../../../utils/antdMessage", () => ({
   message: { success: vi.fn(), error: vi.fn() },
 }));
+vi.mock("../../../hooks/useIsMobile", () => ({ useIsMobile: () => false }));
 vi.mock("../../../hooks/useCurrentUser", () => ({
   useCurrentUser: () => ({ role: "admin" }),
 }));
@@ -55,6 +59,7 @@ const custom = {
   revision: "a".repeat(20),
   mark: true,
   dark: true,
+  mascot: true,
 };
 beforeEach(() => {
   vi.stubGlobal("BASE_URL", "");
@@ -105,14 +110,10 @@ it("saves branding inside app config while keeping the server draft untouched", 
   expect(screen.getByText("adminAppConfig.unsaved")).toBeInTheDocument();
 });
 
-it("switches the wordmarks, both channel images and install links, then restores defaults", () => {
+it("uses the single logo for channel images and install links", () => {
   const original = CHANNEL_ICONS.dashboard;
   const other = CHANNEL_ICONS.weixin;
   applyBranding(custom);
-  expect(wordmark(custom, false)).toBe("/logo_horizontal_dark.png");
-  expect(wordmark({ ...custom, use_mark: true }, false)).toContain("slot=mark");
-  expect(wordmark({ ...custom, use_mark: true }, true)).toContain("slot=dark");
-  expect(wordmark(custom, true)).toContain("slot=dark");
   expect(CHANNEL_ICONS.octopbot).toContain("slot=mark");
   expect(CHANNEL_ICONS.dashboard).toContain(custom.revision);
   expect(CHANNEL_ICONS.weixin).toBe(other);
@@ -132,7 +133,7 @@ it("switches the wordmarks, both channel images and install links, then restores
   expect(CHANNEL_ICONS.dashboard).toBe(original);
   expect(document.querySelector('link[rel="icon"]')).toHaveAttribute(
     "href",
-    "/favico.svg",
+    "/dingguagua-logo.png",
   );
 });
 
@@ -165,8 +166,8 @@ it("saves trimmed page titles separately from images and sends an explicit empty
   expect(save).toBeDisabled();
 });
 
-it("counts Unicode characters, keeps the title on logo reset and discards unsaved edits", () => {
-  applyBranding({ ...custom, page_title: "团队助手" });
+it("counts Unicode characters, keeps the title when clearing the logo and discards unsaved edits", () => {
+  applyBranding({ ...custom, mascot: false, page_title: "团队助手" });
   render(<BrandingSection />);
   const input = screen.getByRole("textbox", { name: "branding.pageTitle" });
   const save = screen.getByRole("button", { name: "branding.save" });
@@ -178,7 +179,7 @@ it("counts Unicode characters, keeps the title on logo reset and discards unsave
   fireEvent.change(input, { target: { value: valid } });
   expect(input).toHaveAccessibleDescription("branding.pageTitleHint");
   expect(save).toBeEnabled();
-  fireEvent.click(screen.getByText("branding.reset"));
+  fireEvent.click(screen.getByRole("button", { name: "branding.clear" }));
   expect(input).toHaveValue(valid);
   fireEvent.click(screen.getByText("branding.cancel"));
   expect(input).toHaveValue("团队助手");
@@ -187,6 +188,7 @@ it("counts Unicode characters, keeps the title on logo reset and discards unsave
 });
 
 it("saves version visibility without a logo and retains a number-free update action", async () => {
+  applyBranding({ ...defaultBranding, show_version: true });
   vi.mocked(brandingApi.save).mockResolvedValueOnce({
     ...defaultBranding,
     show_version: false,
@@ -210,14 +212,19 @@ it("saves version visibility without a logo and retains a number-free update act
   ]);
 });
 
-it("keeps the published brand on a failed save, and resets just the images on retry", async () => {
-  applyBranding({ ...custom, show_version: false });
+it("keeps the published logo after a failed save and clears it independently on retry", async () => {
+  applyBranding({ ...custom, mascot: false, page_title: "团队助手" });
   vi.mocked(brandingApi.save)
     .mockRejectedValueOnce(new Error("offline"))
-    .mockResolvedValueOnce({ ...defaultBranding, show_version: false });
+    .mockResolvedValueOnce({
+      ...custom,
+      mark: false,
+      mascot: false,
+      page_title: "团队助手",
+    });
   render(<BrandingSection />);
-  fireEvent.click(screen.getByText("branding.reset"));
-  const save = screen.getByText("branding.save").closest("button")!;
+  fireEvent.click(screen.getByRole("button", { name: "branding.clear" }));
+  const save = screen.getByRole("button", { name: "branding.save" });
   fireEvent.click(save);
   await waitFor(() => expect(save).toBeEnabled());
   expect(CHANNEL_ICONS.dashboard).toContain(custom.revision);
@@ -227,24 +234,35 @@ it("keeps the published brand on a failed save, and resets just the images on re
   );
   expect(
     Object.fromEntries(vi.mocked(brandingApi.save).mock.calls[1][0]),
-  ).toEqual({ reset: "true", show_version: "false" });
+  ).toEqual({ clear: "mark", show_version: "false" });
 });
 
-it("allows a single wordmark without replacing the application icon", () => {
-  const original = CHANNEL_ICONS.dashboard;
-  const view = { ...custom, mark: false };
-  applyBranding(view);
-  expect(wordmark(view, true)).toContain("slot=dark");
-  expect(wordmark(view, false)).toBe("/logo_horizontal_dark.png");
-  expect(CHANNEL_ICONS.dashboard).toBe(original);
-  expect(document.querySelector('link[rel="icon"]')).toHaveAttribute(
-    "href",
-    "/favico.svg",
+it("updates the visible system name, navigation logo and welcome mascot independently", () => {
+  const { container } = render(
+    <>
+      <BrandIdentity size={36} />
+      <WelcomeScreen quickCards={[]} onPromptClick={vi.fn()} />
+    </>,
   );
-  expect(document.querySelector('link[rel="manifest"]')).toHaveAttribute(
-    "href",
-    "/manifest.json",
+  const defaultMascot = screen.getByAltText("鼎呱呱智能体");
+  act(() =>
+    applyBranding({ ...custom, page_title: "团队助手", mascot: false }),
   );
+  expect(screen.getByText("团队助手")).toBeInTheDocument();
+  expect(container.querySelector('img[alt=""]')?.getAttribute("src")).toContain(
+    "slot=mark",
+  );
+  expect(defaultMascot).toHaveAttribute("src", "/dingguagua-mascot.png");
+  act(() => applyBranding({ ...custom, page_title: "团队助手", mark: false }));
+  expect(container.querySelector('img[alt=""]')).toHaveAttribute(
+    "src",
+    "/dingguagua-logo.png",
+  );
+  expect(defaultMascot).toHaveAttribute("src", brandMascot());
+  expect(brandMascot()).toContain("slot=mascot");
+  expect(
+    document.querySelector('link[rel="manifest"]')?.getAttribute("href"),
+  ).toContain("/branding/manifest.webmanifest");
 });
 
 function pickImage(slot: string, width: number, height: number) {
@@ -265,93 +283,150 @@ function pickImage(slot: string, width: number, height: number) {
   });
 }
 
-it("previews only the selected logo, links empty slots by opt-in and never covers an override", async () => {
+it("previews and saves a portrait mascot as-is, and clears it independently", async () => {
+  const logoOnly = {
+    ...defaultBranding,
+    mark: true,
+    revision: custom.revision,
+  };
+  applyBranding(logoOnly);
+  vi.mocked(brandingApi.save)
+    .mockResolvedValueOnce({ ...logoOnly, mascot: true })
+    .mockResolvedValueOnce(logoOnly);
   render(<BrandingSection />);
-  const light = screen.getByAltText("branding.light");
-  const dark = screen.getByAltText("branding.dark");
-  const lightDefault = light.getAttribute("src");
-  const darkDefault = dark.getAttribute("src");
-  pickImage("mark", 512, 512);
+  const logo = screen.getByAltText("branding.mark");
+  const mascot = screen.getByAltText("branding.mascot");
+  const initialLogo = logo.getAttribute("src");
+  expect(document.querySelectorAll('input[type="file"]')).toHaveLength(3);
+  pickImage("mascot", 480, 720);
   await waitFor(() =>
-    expect(screen.getByAltText("branding.mark")).toHaveAttribute(
-      "src",
-      "blob:preview-mark",
+    expect(mascot).toHaveAttribute("src", "blob:preview-mascot"),
+  );
+  expect(logo).toHaveAttribute("src", initialLogo);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const save = screen.getByRole("button", { name: "branding.save" });
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(mascot.getAttribute("src")).toContain("slot=mascot"),
+  );
+  const first = vi.mocked(brandingApi.save).mock.calls[0][0];
+  expect(first.get("mascot")).toBeInstanceOf(File);
+  expect(first.has("mark")).toBe(false);
+  fireEvent.click(
+    within(mascot.closest('[class*="slot"]') as HTMLElement).getByRole(
+      "button",
+      { name: "branding.clear" },
     ),
   );
-  expect(light).toHaveAttribute("src", lightDefault);
-  expect(dark).toHaveAttribute("src", darkDefault);
-  const reuse = screen.getByRole("checkbox");
-  expect(reuse).not.toBeChecked();
-  fireEvent.click(reuse);
-  expect(light).toHaveAttribute("src", "blob:preview-mark");
-  expect(dark).toHaveAttribute("src", "blob:preview-mark");
-  pickImage("dark", 753, 289);
-  await waitFor(() => expect(dark).toHaveAttribute("src", "blob:preview-dark"));
-  fireEvent.click(reuse);
-  expect(light).toHaveAttribute("src", lightDefault);
-  expect(dark).toHaveAttribute("src", "blob:preview-dark");
-  fireEvent.click(screen.getByText("branding.cancel"));
-  expect(dark).toHaveAttribute("src", darkDefault);
+  expect(mascot).toHaveAttribute("src", "/dingguagua-mascot.png");
+  fireEvent.click(save);
+  await waitFor(() => expect(save).toBeDisabled());
+  expect(vi.mocked(brandingApi.save).mock.calls[1][0].getAll("clear")).toEqual([
+    "mascot",
+  ]);
+  expect(logo).toHaveAttribute("src", initialLogo);
 });
 
-it.each([
-  ["mark", 640, 960],
-  ["light", 500, 500],
-  ["dark", 501, 100],
-  ["light", 600, 200],
-  ["dark", 500, 100],
-] as const)(
-  "waits for confirmation before changing %s with a %i × %i image",
-  async (slot, width, height) => {
-    applyBranding(custom);
-    render(<BrandingSection />);
-    const preview = screen.getByAltText("branding." + slot);
-    const original = preview.getAttribute("src");
-    pickImage(slot, width, height);
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    const slider = screen.getByRole("slider");
-    expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.queryByRole("combobox")).toBeNull();
-    expect(slider).toHaveValue("100");
-    expect(slider).toHaveAttribute("min", "10");
-    expect(slider).toHaveAttribute("max", "400");
-    for (const value of [50, 100, 200, 75]) {
-      fireEvent.change(slider, { target: { value } });
-      expect(slider).toHaveValue(String(value));
-      if (slot !== "mark")
-        expect(screen.getByText("753 × 289 px")).toBeInTheDocument();
-      expect(screen.queryByText(value + "%")).toBeNull();
-      expect(slider).toHaveAttribute("aria-valuetext", value + "%");
-    }
-    fireEvent.click(screen.getByLabelText("branding.zoomIn"));
-    expect(slider).toHaveValue("85");
-    fireEvent.click(screen.getByLabelText("branding.zoomOut"));
-    expect(slider).toHaveValue("75");
-    fireEvent.click(screen.getByText("branding.recenter"));
-    expect(slider).toHaveValue("100");
-    expect(preview).toHaveAttribute("src", original);
-    fireEvent.click(screen.getByText("branding.cancel"));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(preview).toHaveAttribute("src", original);
-    expect(screen.getByText("branding.save").closest("button")).toBeDisabled();
-    expect(brandingApi.save).not.toHaveBeenCalled();
-  },
-);
-
-it("previews the desktop navigation alignment for the unsaved version setting", async () => {
+it("saves a separate square desktop installer icon without changing the Logo", async () => {
+  const logoOnly = {
+    ...defaultBranding,
+    mark: true,
+    revision: custom.revision,
+  };
+  const published = { ...logoOnly, desktop: true, revision: "b".repeat(20) };
+  applyBranding(logoOnly);
+  vi.mocked(brandingApi.save).mockResolvedValueOnce(published);
   render(<BrandingSection />);
-  fireEvent.click(screen.getByRole("switch"));
-  pickImage("light", 600, 200);
-  const dialog = await screen.findByRole("dialog");
-  expect(
-    dialog.querySelectorAll(`.${sidebar.brandRowAligned} .${sidebar.wordmark}`),
-  ).toHaveLength(2);
-  fireEvent.click(within(dialog).getByText("branding.cancel"));
-  fireEvent.click(screen.getByRole("switch"));
-  pickImage("dark", 600, 200);
-  const restored = await screen.findByRole("dialog");
-  expect(restored.querySelectorAll(`.${sidebar.brandRow}`)).toHaveLength(2);
-  expect(restored.querySelector(`.${sidebar.brandRowAligned}`)).toBeNull();
+  const logo = screen.getByAltText("branding.mark");
+  const desktop = screen.getByAltText("branding.desktop");
+  const originalLogo = logo.getAttribute("src");
+  expect(desktop).toHaveAttribute("src", "/desktop-icon-default.png");
+
+  pickImage("desktop", 1024, 1024);
+  await waitFor(() =>
+    expect(desktop).toHaveAttribute("src", "blob:preview-desktop"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "branding.save" }));
+  await waitFor(() => expect(desktop.getAttribute("src")).toContain("slot=desktop"));
+  expect(logo.getAttribute("src")).toContain("slot=mark");
+  expect(logo.getAttribute("src")).not.toContain("slot=desktop");
+  expect(originalLogo).toContain("slot=mark");
+  const form = vi.mocked(brandingApi.save).mock.calls[0][0];
+  expect(form.get("desktop")).toBeInstanceOf(File);
+  expect(form.has("mark")).toBe(false);
+
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  const build = screen.getByRole("button", { name: "branding.buildDesktop" });
+  expect(build).toBeEnabled();
+  fireEvent.click(build);
+  expect(open).toHaveBeenCalledWith(
+    "https://github.com/MearyGao/dingguagua/actions/workflows/octop-desktop.yml",
+    "_blank",
+    "noopener,noreferrer",
+  );
+});
+
+it("retains the mascot preview when an old backend ignores a mascot upload", async () => {
+  vi.mocked(brandingApi.save)
+    .mockResolvedValueOnce({ ...defaultBranding, mascot: undefined })
+    .mockResolvedValueOnce({
+      ...defaultBranding,
+      mascot: true,
+      revision: custom.revision,
+    });
+  render(<BrandingSection />);
+  pickImage("mascot", 480, 720);
+  const preview = screen.getByAltText("branding.mascot");
+  await waitFor(() =>
+    expect(preview).toHaveAttribute("src", "blob:preview-mascot"),
+  );
+  const save = screen.getByRole("button", { name: "branding.save" });
+  fireEvent.click(save);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "branding.mascotNotSaved",
+  );
+  expect(preview).toHaveAttribute("src", "blob:preview-mascot");
+  expect(save).toBeEnabled();
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(preview.getAttribute("src")).toContain("slot=mascot"),
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("waits for confirmation before changing the logo with a portrait image", async () => {
+  const slot = "mark";
+  const width = 640;
+  const height = 960;
+  applyBranding(custom);
+  render(<BrandingSection />);
+  const preview = screen.getByAltText("branding." + slot);
+  const original = preview.getAttribute("src");
+  pickImage(slot, width, height);
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  const slider = screen.getByRole("slider");
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(slider).toHaveValue("100");
+  expect(slider).toHaveAttribute("min", "10");
+  expect(slider).toHaveAttribute("max", "400");
+  for (const value of [50, 100, 200, 75]) {
+    fireEvent.change(slider, { target: { value } });
+    expect(slider).toHaveValue(String(value));
+    expect(screen.queryByText(value + "%")).toBeNull();
+    expect(slider).toHaveAttribute("aria-valuetext", value + "%");
+  }
+  fireEvent.click(screen.getByLabelText("branding.zoomIn"));
+  expect(slider).toHaveValue("85");
+  fireEvent.click(screen.getByLabelText("branding.zoomOut"));
+  expect(slider).toHaveValue("75");
+  fireEvent.click(screen.getByText("branding.recenter"));
+  expect(slider).toHaveValue("100");
+  expect(preview).toHaveAttribute("src", original);
+  fireEvent.click(screen.getByText("branding.cancel"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(preview).toHaveAttribute("src", original);
+  expect(screen.getByText("branding.save").closest("button")).toBeDisabled();
   expect(brandingApi.save).not.toHaveBeenCalled();
 });
 
@@ -433,11 +508,11 @@ it("keeps the original for recropping and sends only the result on save", async 
   expect(payload.has("dark")).toBe(false);
 });
 
-it("undoes one direct preview without dropping a different logo or version change", async () => {
+it("undoes one direct preview without dropping the mascot or version change", async () => {
   applyBranding(custom);
   render(<BrandingSection />);
   fireEvent.click(screen.getByRole("switch"));
-  pickImage("light", 1506, 578);
+  pickImage("mascot", 600, 800);
   await screen.findByText("branding.pending");
   const original = screen.getByAltText("branding.mark").getAttribute("src");
   pickImage("mark", 512, 512);
@@ -447,10 +522,10 @@ it("undoes one direct preview without dropping a different logo or version chang
   expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(screen.getAllByText("branding.undo")[0]);
   expect(screen.getByAltText("branding.mark")).toHaveAttribute("src", original);
-  expect(screen.getByAltText("branding.light")).toHaveAttribute(
+  expect(screen.getByAltText("branding.mascot")).toHaveAttribute(
     "src",
-    "blob:preview-light",
+    "blob:preview-mascot",
   );
-  expect(screen.getByRole("switch")).not.toBeChecked();
+  expect(screen.getByRole("switch")).toBeChecked();
   expect(brandingApi.save).not.toHaveBeenCalled();
 });

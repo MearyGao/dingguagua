@@ -57,6 +57,7 @@ import {
   Satellite,
   MapPin,
 } from "lucide-react";
+import { brandedExpertAvatar, useBranding } from "../../../context/branding";
 import { useAuthImageSrc } from "../../../hooks/useAuthImageSrc";
 import { needsAuthBlobFetch } from "../../../utils/toolMediaBlocks";
 import styles from "./iconForName.module.less";
@@ -132,10 +133,11 @@ export function ExpertIcon({
   className?: string;
 }): ReactNode {
   const url = resolveExpertAvatarUrl(iconUrl);
+  const branding = useBranding();
   if (url) {
     return (
       <ExpertIconImage
-        url={url}
+        url={brandedExpertAvatar(url, branding) ?? url}
         iconName={iconName}
         size={size}
         className={className}

@@ -1,4 +1,4 @@
-import { brandMark, useBranding } from "../../context/branding";
+import { brandMascot, useBranding } from "../../context/branding";
 import cx from "classnames";
 
 import { OCTOP_EMPTY_MASCOT_SRC } from "../../assets/mascot";
@@ -19,16 +19,16 @@ export function OctopEmptyMascot({
   className,
   size = 160,
 }: OctopEmptyMascotProps) {
-  const customMark = brandMark(useBranding());
+  const customMascot = brandMascot(useBranding());
   return (
     <img
-      src={customMark ?? OCTOP_EMPTY_MASCOT_SRC}
+      src={customMascot ?? OCTOP_EMPTY_MASCOT_SRC}
       alt=""
       draggable={false}
       className={cx(styles.mascot, className)}
       style={{
         ...(size !== 160 && { width: size, height: size }),
-        ...(customMark && { marginTop: 0 }),
+        ...(customMascot && { marginTop: 0 }),
       }}
     />
   );

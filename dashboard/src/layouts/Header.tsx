@@ -3,9 +3,9 @@ import { Menu as MenuIcon } from "lucide-react";
 import PwaInstallPrompt from "../components/PwaInstallPrompt";
 import AppVersionBadge from "../components/AppVersionBadge";
 import CurrentVersionBadge from "../components/CurrentVersionBadge";
-import { useTheme } from "../context/ThemeContext";
+import BrandIdentity from "../components/BrandIdentity";
 import { typeSize } from "../utils/mobileTypeScale";
-import { useBranding, wordmark } from "../context/branding";
+import { useBranding } from "../context/branding";
 
 const { Header: AntHeader } = Layout;
 
@@ -21,7 +21,6 @@ interface HeaderProps {
  * Desktop GitHub / theme controls moved into the account popover.
  */
 export default function Header({ onToggle, isMobile }: HeaderProps) {
-  const { isDark } = useTheme();
   const branding = useBranding();
   const centered = !branding.show_version;
 
@@ -32,18 +31,9 @@ export default function Header({ onToggle, isMobile }: HeaderProps) {
   const safeTop = "env(safe-area-inset-top, 0px)";
 
   const logo = (
-    <img
-      src={wordmark(branding, isDark)}
-      alt="octop"
-      style={{
-        height: 36,
-        width: "auto",
-        maxWidth: centered ? "100%" : 160,
-        objectFit: "contain",
-        flexShrink: 0,
-        display: "block",
-        justifySelf: "center",
-      }}
+    <BrandIdentity
+      size={36}
+      style={{ maxWidth: centered ? "100%" : 160, justifySelf: "center" }}
     />
   );
 

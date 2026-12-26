@@ -1,19 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../context/ThemeContext", () => ({
-  useTheme: () => ({ isDark: false }),
-}));
-
 vi.mock("../components/PwaInstallPrompt", () => ({
   default: () => null,
 }));
 
 vi.mock("../components/AppVersionBadge", () => ({
-  default: () => null,
-}));
-
-vi.mock("../components/CurrentVersionBadge", () => ({
   default: () => null,
 }));
 
@@ -23,6 +15,7 @@ describe("Header", () => {
   it("pads mobile chrome for iOS PWA safe-area inset", () => {
     render(<Header isMobile onToggle={() => undefined} />);
     const header = screen.getByRole("banner");
+    expect(screen.getByText("app.pageTitle")).toBeInTheDocument();
     expect(header.style.height).toContain("safe-area-inset-top");
     expect(header.style.padding).toContain("safe-area-inset-top");
   });

@@ -343,7 +343,7 @@ class SubagentCatalog:
     ) -> SubagentDefinition | None:
         try:
             text = fpath.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, UnicodeError) as exc:
             logger.warning("subagent %s unreadable: %s", fpath, exc)
             return None
         if not is_agent_file(text):

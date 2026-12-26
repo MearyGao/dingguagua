@@ -48,3 +48,16 @@ marketplace
 *.log
 logs
 agent-transcripts
+outputs
+
+# Desktop build caches and generated packages. The builder regenerates these
+# inside its image for each job and they can otherwise add several gigabytes
+# to the Docker build context.
+desktop/portable/.cache
+desktop/portable/runtimes
+desktop/portable/wheels
+desktop/portable/release
+desktop/src/node_modules
+desktop/src/out
+desktop/src/release
+desktop/src/resources/portable

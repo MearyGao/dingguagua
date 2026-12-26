@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>Octop — 离线中</title>
+    <title>鼎呱呱 — 离线中</title>
     <!--
       Offline shell for the installed web app. It has to stand alone: no bundles,
       no network. It follows the same composition as the boot splash (mark, one
@@ -112,9 +112,9 @@
   </head>
   <body>
     <div class="stack">
-      <img src="favico.svg" alt="" class="mark" width="64" height="64" />
+      <img src="dingguagua-logo.png" alt="" class="mark" width="64" height="64" />
       <h1>当前处于离线状态</h1>
-      <p>无法连接到 Octop 服务端，请检查网络连接后重试。</p>
+      <p>无法连接到 鼎呱呱 服务端，请检查网络连接后重试。</p>
       <button type="button" onclick="location.reload()">重新连接</button>
     </div>
     <script>
@@ -131,7 +131,7 @@
             var mark = document.querySelector(".mark");
             mark.onerror = function () {
               mark.onerror = null;
-              mark.src = "favico.svg";
+              mark.src = "dingguagua-logo.png";
             };
             mark.src = "api/branding/image?slot=mark&v=" + brand.revision;
           }

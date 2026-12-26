@@ -74,7 +74,7 @@ from octop.infra.agents.experts.published_creation import (
 from octop.infra.agents.experts.skillhub_market import (
     SkillHubMarketError,
     SkillHubMarketErrorKind,
-    skillset_slugs,
+    browse_skillsets,
 )
 from octop.infra.agents.experts.snapshot_store import (
     materialize_snapshot,
@@ -859,8 +859,10 @@ def _load_expert_hub(
     *,
     skillset: bool,
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    only_slugs = skillset_slugs() if skillset else None
-    return list_market_experts(q, scene, only_slugs=only_slugs)
+    if not skillset:
+        return list_market_experts(q, scene)
+    items, scenes = browse_skillsets(q, scene=scene)
+    return [item.api_dict(include_content=False) for item in items], scenes
 
 
 @router.get(
@@ -875,16 +877,16 @@ async def list_expert_hub(
         bool,
         Query(
             description=(
-                "When true, keep only cards whose slug exists as a SkillHub skillset. "
-                "The skill-package market sets this so every listed card can be imported."
+                "When true, list SkillHub skillsets as importable expert cards. "
+                "The skill-package market uses this catalog."
             ),
         ),
     ] = False,
     _: Any = Depends(current_user),
 ) -> dict[str, Any]:
-    """List experts published on the octop.cloud market."""
+    """List portal experts or SkillHub skillsets for the requested market."""
     try:
-        portal_items, portal_scenes = await asyncio.to_thread(
+        market_items, market_scenes = await asyncio.to_thread(
             _load_expert_hub,
             q,
             scene,
@@ -907,9 +909,9 @@ async def list_expert_hub(
     return {
         "items": [
             _portal_hub_item(item, include_content=False, featured_ids=featured_ids)
-            for item in portal_items
+            for item in market_items
         ],
-        "scenes": portal_scenes,
+        "scenes": market_scenes,
     }
 
 

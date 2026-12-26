@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 from io import BytesIO
+from pathlib import Path
 from typing import Literal, Protocol
 
 from PIL import Image, ImageOps
@@ -18,8 +19,11 @@ MAX_PAGE_TITLE_LENGTH = 64
 _WORDMARK_SIZE = (753, 289)  # Both built-in logo_horizontal_*.png canvases.
 _META = "branding"
 _ORIGINALS = "branding.sources"
-_SLOTS = ("mark", "light", "dark")
-ImageSlot = Literal["mark", "light", "dark", "apple", "pwa", "maskable"]
+_SLOTS = ("mark", "light", "dark", "mascot", "desktop")
+ImageSlot = Literal["mark", "light", "dark", "mascot", "desktop", "apple", "pwa", "maskable"]
+_DEFAULT_DESKTOP_ICON = (
+    Path(__file__).resolve().parents[1] / "dashboard" / "desktop-icon-default.png"
+)
 
 
 class Settings(Protocol):
@@ -28,15 +32,21 @@ class Settings(Protocol):
 
 
 class Branding(BaseModel):
-    show_version: bool = True
+    show_version: bool = False
     page_title: str = Field(default="", max_length=MAX_PAGE_TITLE_LENGTH)
     revision: str = Field(default="", pattern=r"^(?:[0-9a-f]{20})?$")
     mark: bool = False
     light: bool = False
     dark: bool = False
     use_mark: bool = False
+    mascot: bool = False
+    desktop: bool = False
 
     def resolve(self, slot: ImageSlot) -> ImageSlot | None:
+        if slot == "mascot":
+            return slot if self.mascot else None
+        if slot == "desktop":
+            return slot if self.desktop else None
         if slot in ("light", "dark"):
             if (slot == "light" and self.light) or (slot == "dark" and self.dark):
                 return slot
@@ -75,18 +85,18 @@ def _square(image: Image.Image, size: int, *, inset: int = 0, opaque: bool = Fal
 
 def _normalize(data: bytes, *, slot: str) -> bytes:
     if len(data) > MAX_BYTES:
-        raise _invalid(slot, "Logo > 2 MiB")
+        raise _invalid(slot, "Image > 2 MiB")
     try:
         with Image.open(BytesIO(data), formats=("PNG", "JPEG", "WEBP")) as source:
             if max(source.size) > 4096 or getattr(source, "is_animated", False):
                 raise ValueError
             oriented = ImageOps.exif_transpose(source)
             width, height = oriented.size
-            mark = slot == "mark"
-            target = (1024, 1024) if mark else _WORDMARK_SIZE
+            square = slot in {"mark", "desktop", "mascot"}
+            target = (1024, 1024) if square else _WORDMARK_SIZE
             valid_ratio = width * target[1] == height * target[0]
-            if not valid_ratio:
-                ratio = "1:1" if mark else f"{target[0]}:{target[1]}"
+            if slot not in {"mascot"} and not valid_ratio:
+                ratio = "1:1" if square else f"{target[0]}:{target[1]}"
                 raise _invalid(slot, f"{slot} {width} × {height} px, expected {ratio}")
             image = oriented.convert("RGBA")
             image.info.clear()
@@ -95,14 +105,14 @@ def _normalize(data: bytes, *, slot: str) -> bytes:
             image.thumbnail(target, Image.Resampling.LANCZOS)
             normalized = _encode(image)
             # Keep the exact wordmark frame even for noisy artwork over the desktop cache limit.
-            if not mark and len(normalized) > 512 * 1024:
+            if slot in ("light", "dark") and len(normalized) > 512 * 1024:
                 return _encode(image.quantize(method=Image.Quantize.FASTOCTREE))
             while len(normalized) > 512 * 1024:
-                image.thumbnail((image.width * 3 // 4, max(1, image.height * 3 // 4)))
+                image.thumbnail((max(1, image.width * 3 // 4), max(1, image.height * 3 // 4)))
                 normalized = _encode(image)
             return normalized
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
-        raise _invalid(slot, "Logo (static PNG / JPEG / WebP, ≤ 4096 × 4096)") from exc
+        raise _invalid(slot, "Image (static PNG / JPEG / WebP, ≤ 4096 × 4096)") from exc
 
 
 def _b64(data: bytes) -> str:
@@ -150,6 +160,8 @@ def save_branding(
         view.mark = "mark" in sources
         view.light = "light" in sources
         view.dark = "dark" in sources
+        view.mascot = "mascot" in sources
+        view.desktop = "desktop" in sources
         view.use_mark = use_mark and view.mark and not (view.light and view.dark)
         revision = originals + ("+mark" if view.use_mark else "")
         view.revision = hashlib.sha256(revision.encode()).hexdigest()[:20]
@@ -159,7 +171,7 @@ def save_branding(
             images["apple"] = _b64(_encode(_square(mark, 180, opaque=True)))
             images["pwa"] = _b64(_encode(_square(mark, 512)))
             images["maskable"] = _b64(_encode(_square(mark, 512, inset=112, opaque=True)))
-    for name in ("light", "dark"):
+    for name in ("light", "dark", "mascot", "desktop"):
         images[name] = sources.get(name, "")
     # A single transaction publishes all renditions. Reads of the public view
     # never deserialize the original uploads or any other settings.
@@ -176,5 +188,7 @@ def save_branding(
 def read_image(repo: Settings | None, slot: ImageSlot) -> bytes:
     raw = repo.get(f"branding.image.{slot}") if repo else None
     if not raw:
-        raise OctopError(ErrorCode.NOT_FOUND, "No custom logo")
+        if slot == "desktop" and _DEFAULT_DESKTOP_ICON.is_file():
+            return _DEFAULT_DESKTOP_ICON.read_bytes()
+        raise OctopError(ErrorCode.NOT_FOUND, "No custom branding image")
     return base64.b64decode(raw)

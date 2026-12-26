@@ -25,10 +25,9 @@ import {
   type OauthProviderStatus,
 } from "../../api/modules/auth";
 import { apiErrorMessage } from "../../utils/apiError";
-import { useBranding, wordmark } from "../../context/branding";
 import { refreshServerLabels } from "../../i18n";
 import { applyUserLocale, applyGuestLocale } from "../../utils/locale";
-import { useTheme } from "../../context/ThemeContext";
+import BrandIdentity from "../../components/BrandIdentity";
 import {
   isSsoPopup,
   isSsoPopupMessage,
@@ -123,8 +122,6 @@ function mfaHintKey(methods: MfaMethod[], mode: MfaStepMode): string {
 
 export default function LoginPage() {
   const { t } = useTranslation();
-  const { isDark } = useTheme();
-  const branding = useBranding();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [username, setUsername] = useState("");
@@ -547,17 +544,7 @@ export default function LoginPage() {
   };
 
   const logo = (
-    <img
-      src={wordmark(branding, isDark)}
-      alt="Octop"
-      style={{
-        height: 48,
-        width: "auto",
-        maxWidth: 260,
-        objectFit: "contain",
-        display: "block",
-      }}
-    />
+    <BrandIdentity size={48} style={{ maxWidth: 260, fontSize: 24 }} />
   );
 
   if (mfaChallenge) {

@@ -8,9 +8,11 @@ export interface Branding {
   use_mark: boolean;
   light: boolean;
   dark: boolean;
+  mascot?: boolean;
+  desktop: boolean;
 }
 
-export type LogoSlot = "mark" | "light" | "dark";
+export type LogoSlot = "mark" | "light" | "dark" | "desktop";
 
 // Available before login and before the wizard has a database. Do not attach
 // credentials or trigger redirects on a failed branding probe.
@@ -23,6 +25,9 @@ export async function fetchBranding(): Promise<Branding> {
   return response.json();
 }
 
-export function brandImage(view: Branding, slot: LogoSlot | "apple"): string {
+export function brandImage(
+  view: Branding,
+  slot: LogoSlot | "apple" | "mascot",
+): string {
   return getApiUrl(`/branding/image?slot=${slot}&v=${view.revision}`);
 }

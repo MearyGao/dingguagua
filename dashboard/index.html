@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favico.svg" />
+    <link rel="icon" type="image/png" href="%BASE_URL%dingguagua-logo.png" />
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
     <meta
       name="viewport"
@@ -26,10 +26,10 @@
       name="apple-mobile-web-app-status-bar-style"
       content="black-translucent"
     />
-    <meta name="apple-mobile-web-app-title" content="Octop" />
+    <meta name="apple-mobile-web-app-title" content="鼎呱呱" />
     <!-- Web App Manifest -->
     <link rel="manifest" href="%BASE_URL%manifest.json" />
-    <title>Octop</title>
+    <title>鼎呱呱</title>
     <!--
       Resolve dashboard theme before first paint. Must stay a classic script:
       the splash CSS keys off html[data-theme], not prefers-color-scheme,
@@ -179,22 +179,23 @@
         align-items: center;
         animation: octop-boot-in 420ms ease-out both;
       }
-      /* Horizontal lockup: dark wordmark on light, white on dark. */
+      .octop-boot-brand {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        max-width: min(260px, 75vw);
+        font-size: 26px;
+        font-weight: 700;
+      }
       .octop-boot-logo {
         display: block;
-        height: 72px;
-        width: auto;
-        max-width: min(260px, 75vw);
+        flex-shrink: 0;
         object-fit: contain;
       }
-      .octop-boot-logo-dark {
-        display: none;
-      }
-      html[data-theme="dark"] .octop-boot-logo-light {
-        display: none;
-      }
-      html[data-theme="dark"] .octop-boot-logo-dark {
-        display: block;
+      .octop-boot-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       /* Arc + status: same composition as BrandLoading / shell splash. */
       .octop-boot-status {
@@ -384,18 +385,16 @@
       <div id="root">
         <div id="octop-boot" role="status" aria-live="polite">
           <div class="octop-boot-stack">
-            <img
-              class="octop-boot-logo octop-boot-logo-light"
-              src="%BASE_URL%logo_horizontal_dark.png"
-              alt="Octop"
-              height="72"
-            />
-            <img
-              class="octop-boot-logo octop-boot-logo-dark"
-              src="%BASE_URL%logo_horizontal_white.png"
-              alt="Octop"
-              height="72"
-            />
+            <div class="octop-boot-brand">
+              <img
+                class="octop-boot-logo"
+                src="%BASE_URL%dingguagua-logo.png"
+                alt=""
+                width="56"
+                height="56"
+              />
+              <span class="octop-boot-name">鼎呱呱</span>
+            </div>
             <p class="octop-boot-status">
               <span class="octop-boot-spinner" aria-hidden="true">
                 <span class="octop-boot-spinner-track"></span>
@@ -429,16 +428,14 @@
           var brand = JSON.parse(
             localStorage.getItem("octop:branding:%BASE_URL%") || "{}",
           );
-          if (brand.page_title) document.title = brand.page_title;
-          if (/^[a-f0-9]{20}$/.test(brand.revision)) {
-            ["light", "dark"].forEach(function (mode) {
-              var img = document.querySelector(".octop-boot-logo-" + mode);
-              img.src =
-                "%BASE_URL%api/branding/image?slot=" +
-                (brand[mode] ? mode : "mark") +
-                "&v=" +
-                brand.revision;
-            });
+          if (brand.page_title) {
+            document.title = brand.page_title;
+            document.querySelector(".octop-boot-name").textContent =
+              brand.page_title;
+          }
+          if (brand.mark && /^[a-f0-9]{20}$/.test(brand.revision)) {
+            document.querySelector(".octop-boot-logo").src =
+              "%BASE_URL%api/branding/image?slot=mark&v=" + brand.revision;
           }
         } catch (e) {}
       }

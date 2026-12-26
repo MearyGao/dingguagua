@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { defaultBranding } from "../../context/branding";
 import {
   buildProxyRequestInit,
   fetchAsDataUrl,
   isStaticAvatarAssetPath,
   normalizeProxyApiPath,
+  resolveStaticAvatarAssetUrl,
 } from "./proxy";
 
 vi.mock("../../api/request", () => ({
@@ -30,6 +32,30 @@ describe("PluginAppPage proxy helpers", () => {
     expect(isStaticAvatarAssetPath("/experts/avatars/a.png")).toBe(true);
     expect(isStaticAvatarAssetPath("/experts/avatars/../secret")).toBe(false);
     expect(isStaticAvatarAssetPath("/api/agents/1/avatar")).toBe(false);
+  });
+
+  it("uses the configured mascot for default workbench portraits", () => {
+    vi.stubGlobal("BASE_URL", "");
+    const branding = {
+      ...defaultBranding,
+      mascot: true,
+      revision: "a".repeat(20),
+    };
+    expect(
+      resolveStaticAvatarAssetUrl("/experts/avatars/default.svg", branding),
+    ).toBe("/api/branding/image?slot=mascot&v=" + branding.revision);
+    expect(
+      resolveStaticAvatarAssetUrl(
+        "/experts/avatars/general-assistant.svg",
+        defaultBranding,
+      ),
+    ).toBe("/dingguagua-mascot.png");
+    expect(
+      resolveStaticAvatarAssetUrl(
+        "/experts/avatars/engineering-expert.svg",
+        branding,
+      ),
+    ).toBe("/experts/avatars/engineering-expert.svg");
   });
 
   it("builds sanitized RequestInit for GET and JSON-bodied non-GET requests", () => {

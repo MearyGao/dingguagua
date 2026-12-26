@@ -13,7 +13,7 @@ const defaults: StartupBranding = { revision: "", showVersion: true };
 const name = "startup-branding.json";
 
 function validPng(value: unknown): value is string {
-  return typeof value === "string" && value.length < 720000 &&
+  return typeof value === "string" && value.length < 2_800_000 &&
     /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(value);
 }
 
@@ -22,7 +22,7 @@ function validPng(value: unknown): value is string {
 export async function loadStartupBranding(home: string): Promise<StartupBranding> {
   try {
     const file = join(home, name);
-    if ((await fs.stat(file)).size > 1800000) return defaults;
+    if ((await fs.stat(file)).size > 5_600_000) return defaults;
     const data: StartupBranding = JSON.parse(await fs.readFile(file, "utf8"));
     if (!/^(?:[a-f0-9]{20})?$/.test(data.revision) || typeof data.showVersion !== "boolean") return defaults;
     if (data.revision && ![data.mark, data.light, data.dark].some(validPng)) return defaults;

@@ -12,9 +12,9 @@ export default function ThinkingBubble({
   onCancel,
   startedAt,
 }: ThinkingBubbleProps) {
-  const customMark = brandMark(useBranding());
+  const customLogo = brandMark(useBranding());
   const { t } = useTranslation();
-  const typingSrc = `${import.meta.env.BASE_URL}octop-mascot-type.webp`;
+  const typingSrc = `${import.meta.env.BASE_URL}dingguagua-avatar.png`;
   const elapsed = useElapsedSince(startedAt);
 
   return (
@@ -22,7 +22,7 @@ export default function ThinkingBubble({
       <div className={styles.avatarCol}>
         <div className={styles.botAvatar}>
           <img
-            src={customMark ?? typingSrc}
+            src={customLogo ?? typingSrc}
             alt=""
             aria-hidden
             draggable={false}

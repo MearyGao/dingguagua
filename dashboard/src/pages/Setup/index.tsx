@@ -10,9 +10,8 @@ import { storeUiLocale, type UiLocale } from "../../utils/locale";
 import { authApi } from "../../api/modules/auth";
 import { preferencesApi } from "../../api/modules/preferences";
 import BootOfflinePanel from "../../components/BootOfflinePanel";
-import { useTheme } from "../../context/ThemeContext";
+import BrandIdentity from "../../components/BrandIdentity";
 import { isNetworkFetchError } from "../../utils/networkError";
-import { useBranding, wordmark } from "../../context/branding";
 import { isDesktopShell } from "../../utils/desktopBridge";
 import DatabaseStep from "./steps/DatabaseStep";
 import PasswordStep from "./steps/PasswordStep";
@@ -36,8 +35,6 @@ const { Text } = Typography;
 
 export default function SetupPage() {
   const { t, i18n } = useTranslation();
-  const { isDark } = useTheme();
-  const branding = useBranding();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const localAccount =
@@ -267,11 +264,7 @@ export default function SetupPage() {
         <div className={styles.wizardHeader}>
           <div className={styles.wizardHeaderTop}>
             <div className={styles.wizardHeaderBrand}>
-              <img
-                src={wordmark(branding, isDark)}
-                alt="Octop"
-                className={styles.wizardHeaderLogo}
-              />
+              <BrandIdentity size={32} style={{ maxWidth: 180 }} />
               <div className={styles.wizardHeaderBrandText}>
                 <Text type="secondary" className={styles.wizardHeaderSubtitle}>
                   <Wand2 size={11} /> {t("wizard.title")}

@@ -15,6 +15,7 @@ import { getAuthToken, request } from "../../api/request";
 import { pluginsApi, type PluginAppItem } from "../../api/modules/plugins";
 import { PLUGINS_CHANGED_EVENT } from "../Admin/Plugins/pluginsEvents";
 import { useTheme } from "../../context/ThemeContext";
+import { useBranding } from "../../context/branding";
 import { useAgent } from "../../context/AgentContext";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import PageLoading from "../../components/PageLoading";
@@ -24,6 +25,7 @@ import {
   fetchAsDataUrl,
   isStaticAvatarAssetPath,
   normalizeProxyApiPath,
+  resolveStaticAvatarAssetUrl,
 } from "./proxy";
 import { PLUGIN_IFRAME_SANDBOX } from "./sandbox";
 
@@ -101,6 +103,7 @@ function IframePluginApp({
   context: PluginAppContext;
 }) {
   const navigate = useNavigate();
+  const branding = useBranding();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [iframeSrc, setIframeSrc] = useState<string | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -221,7 +224,7 @@ function IframePluginApp({
         if (data.responseType === "dataUrl") {
           if (isStaticAvatarAssetPath(data.path)) {
             void fetchAsDataUrl(
-              `${window.location.origin}${data.path.trim()}`,
+              resolveStaticAvatarAssetUrl(data.path, branding),
               false,
             )
               .then(respondOk)
@@ -253,7 +256,7 @@ function IframePluginApp({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [navigate, postHostContext]);
+  }, [branding, navigate, postHostContext]);
 
   if (sessionError) {
     return (

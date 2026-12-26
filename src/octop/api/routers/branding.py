@@ -32,7 +32,7 @@ def get_branding(server: Server, response: Response) -> Branding:
 
 @router.get(
     "/branding/image",
-    summary="Read a published logo",
+    summary="Read a published branding image",
     openapi_extra={"security": []},
     response_class=Response,
     responses={200: {"content": {"image/png": {}}}},
@@ -75,8 +75,8 @@ def get_manifest(server: Server) -> JSONResponse:
     return JSONResponse(
         {
             "id": "../../",
-            "name": "Octop",
-            "short_name": "Octop",
+            "name": view.page_title or "鼎呱呱",
+            "short_name": view.page_title or "鼎呱呱",
             "start_url": "../../",
             "scope": "../../",
             "display": "standalone",
@@ -102,9 +102,7 @@ async def _page_title(
     return page_title
 
 
-@router.put(
-    "/admin/app-config/branding", summary="Publish logos, page title and version visibility"
-)
+@router.put("/admin/app-config/branding", summary="Publish branding and version visibility")
 def put_branding(
     server: Server,
     _: Editor,
@@ -113,18 +111,28 @@ def put_branding(
     mark: Annotated[UploadFile | None, File()] = None,
     light: Annotated[UploadFile | None, File()] = None,
     dark: Annotated[UploadFile | None, File()] = None,
-    clear: Annotated[list[Literal["mark", "light", "dark"]] | None, Form()] = None,
+    mascot: Annotated[UploadFile | None, File()] = None,
+    desktop: Annotated[UploadFile | None, File()] = None,
+    clear: Annotated[
+        list[Literal["mark", "light", "dark", "mascot", "desktop"]] | None, Form()
+    ] = None,
     use_mark: Annotated[bool | None, Form()] = None,
     reset: Annotated[bool, Form()] = False,
 ) -> Branding:
-    """Upload independent square icons or 753:289 wordmarks (static PNG, JPEG or
-    WebP, up to 2 MiB each). Only use the mark in empty slots when opted in.
-    Omit page_title to keep it or send an empty value to restore the default.
-    The public title is a single line of up to 64 characters."""
+    """Publish the web logo, desktop installer icon, mascot, and system name.
+
+    Legacy horizontal uploads remain supported for older clients.
+    """
     assert server.services is not None
     uploads = {
         name: upload.file.read(MAX_BYTES + 1)
-        for name, upload in (("mark", mark), ("light", light), ("dark", dark))
+        for name, upload in (
+            ("mark", mark),
+            ("light", light),
+            ("dark", dark),
+            ("mascot", mascot),
+            ("desktop", desktop),
+        )
         if upload is not None
     }
     return save_branding(

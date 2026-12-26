@@ -1,9 +1,9 @@
-import { brandMark, useBranding } from "../../context/branding";
+import { brandMascot, useBranding } from "../../context/branding";
 import type { ReactNode } from "react";
 import cx from "classnames";
 import styles from "./StreamConnectingIndicator.module.less";
 
-const MASCOT_TYPE = `${import.meta.env.BASE_URL}octop-mascot-type.webp`;
+const MASCOT_TYPE = `${import.meta.env.BASE_URL}dingguagua-mascot.png`;
 
 interface StreamConnectingIndicatorProps {
   /** Status line under the animation (e.g. 「连接中」). */
@@ -18,7 +18,7 @@ interface StreamConnectingIndicatorProps {
 
 /**
  * Shared connecting / waiting-frame indicator for remote browser & desktop.
- * Uses the same Octop mascot loop as chat thinking bubbles.
+ * Uses the Ding Guagua mascot on connecting surfaces.
  */
 export default function StreamConnectingIndicator({
   label,
@@ -26,7 +26,7 @@ export default function StreamConnectingIndicator({
   tone = "default",
   size = "md",
 }: StreamConnectingIndicatorProps) {
-  const customMark = brandMark(useBranding());
+  const customMascot = brandMascot(useBranding());
   const rootClass = cx(
     styles.root,
     tone === "onDark" && styles.onDark,
@@ -37,7 +37,7 @@ export default function StreamConnectingIndicator({
     <div className={rootClass}>
       <img
         className={styles.mascot}
-        src={customMark ?? MASCOT_TYPE}
+        src={customMascot ?? MASCOT_TYPE}
         alt=""
         aria-hidden
         draggable={false}

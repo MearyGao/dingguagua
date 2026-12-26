@@ -14,9 +14,11 @@ ADMIN = "/api/admin/app-config/branding"
 PUBLIC = "/api/branding"
 DEFAULT = {
     "mark": False,
+    "mascot": False,
+    "desktop": False,
     "use_mark": False,
     "revision": "",
-    "show_version": True,
+    "show_version": False,
     "page_title": "",
     "light": False,
     "dark": False,
@@ -43,7 +45,7 @@ async def test_before_setup(app_client):
 async def test_public_page_title_and_logo_updates_are_independent(env, tmp_path):
     client, server, admin = env
     index = tmp_path / "index.html"
-    index.write_text("<title>Octop</title>", encoding="utf-8")
+    index.write_text("<title>鼎呱呱</title>", encoding="utf-8")
 
     async def save(**kwargs):
         response = await client.put(ADMIN, headers=admin, **kwargs)
@@ -52,12 +54,15 @@ async def test_public_page_title_and_logo_updates_are_independent(env, tmp_path)
         return response.json()
 
     title = '研发中心 & </title><script>alert("X")</script>'
-    fields = {"show_version": "true"}
+    fields = {"show_version": "false"}
     view = await save(data={**fields, "page_title": f"  {title}  "})
     assert view == {**DEFAULT, "page_title": title}
     assert _branded_dashboard(index, server).body.decode() == f"<title>{escape(title)}</title>"
 
     # Old clients omit page_title. Title-only changes keep image URLs stable.
+    manifest = await client.get(PUBLIC + "/manifest.webmanifest")
+    assert manifest.json()["name"] == title
+    assert manifest.json()["icons"][0]["src"] == "../../pwa-192.png"
     uploaded = await save(data=fields, files={"mark": ("icon.png", png())})
     assert uploaded["page_title"] == title and uploaded["revision"]
     updated = await save(data={**fields, "page_title": "星" * 64})
@@ -68,6 +73,70 @@ async def test_public_page_title_and_logo_updates_are_independent(env, tmp_path)
     assert await save(data={**fields, "reset": "true"}) == view
     assert await save(data={**fields, "page_title": ""}) == DEFAULT
     assert _branded_dashboard(index, server) is None
+
+
+async def test_mascot_upload_and_clear_leave_the_logo_and_name_independent(env):
+    client, _, admin = env
+    fields = {"show_version": "false", "page_title": "团队助手"}
+    response = await client.put(
+        ADMIN,
+        headers=admin,
+        data=fields,
+        files={"mark": ("icon.png", png()), "mascot": ("assistant.png", png(480, 720))},
+    )
+    assert response.status_code == 200, response.text
+    view = (await client.get(PUBLIC)).json()
+    assert view["page_title"] == fields["page_title"]
+    assert view["mark"] and view["mascot"]
+    mark = await client.get(PUBLIC + "/image?slot=mark")
+    mascot = await client.get(PUBLIC + "/image?slot=mascot")
+    assert mascot.status_code == 200
+    assert mascot.headers["content-type"] == "image/png"
+    with Image.open(BytesIO(mascot.content)) as image:
+        assert image.size == (480, 720)
+    assert mascot.content != mark.content
+
+    response = await client.put(
+        ADMIN, headers=admin, data={"show_version": "false", "clear": "mascot"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json() == {**view, "mascot": False, "revision": response.json()["revision"]}
+    assert (await client.get(PUBLIC + "/image?slot=mascot")).status_code == 404
+    assert (await client.get(PUBLIC + "/image?slot=mark")).content == mark.content
+
+
+async def test_desktop_icon_upload_is_independent_from_the_web_logo(env):
+    client, _, admin = env
+    response = await client.put(
+        ADMIN,
+        headers=admin,
+        data={"show_version": "false"},
+        files={"mark": ("logo.png", png()), "desktop": ("desktop.png", png())},
+    )
+    assert response.status_code == 200, response.text
+    view = response.json()
+    assert view["mark"] is True
+    assert view["desktop"] is True
+    mark = await client.get(PUBLIC + "/image?slot=mark")
+    desktop = await client.get(PUBLIC + "/image?slot=desktop")
+    assert mark.status_code == desktop.status_code == 200
+    assert mark.headers["content-type"] == desktop.headers["content-type"] == "image/png"
+    assert mark.content != desktop.content
+
+    response = await client.put(
+        ADMIN, headers=admin, data={"show_version": "false"}, files={"clear": (None, "desktop")}
+    )
+    assert response.status_code == 200
+    assert response.json()["mark"] is True
+    assert response.json()["desktop"] is False
+    default_desktop = await client.get(PUBLIC + "/image?slot=desktop")
+    assert default_desktop.status_code == 200
+    assert default_desktop.content != desktop.content
+    default_icon = (
+        Path(__file__).resolve().parents[2] / "src/octop/dashboard/desktop-icon-default.png"
+    )
+    assert default_desktop.content == default_icon.read_bytes()
+    assert (await client.get(PUBLIC + "/image?slot=mark")).status_code == 200
 
 
 async def test_invalid_page_title_does_not_publish_other_changes(env):
@@ -107,9 +176,9 @@ async def test_permissions_and_publication(env_admin_alice, tmp_path):
     assert (await client.get(ADMIN + "/archive", headers=admin)).status_code == 404
     index = tmp_path / "index.html"
     index.write_text(
-        '<img src="/prefix/logo_horizontal_white.png"><img src="/prefix/logo_horizontal_dark.png"><link href="/prefix/manifest.json">'
+        '<img src="/prefix/logo_horizontal_white.svg"><img src="/prefix/logo_horizontal_dark.svg"><link href="/prefix/manifest.json">'
     )
-    assert len(_LOGO_FILES) == 9
+    assert len(_LOGO_FILES) == 11
     for slot in _LOGO_FILES.values():
         asset = _branded_asset(slot, server)
         if slot == "light":
@@ -118,7 +187,7 @@ async def test_permissions_and_publication(env_admin_alice, tmp_path):
             assert asset is not None and asset.media_type == "image/png"
     html = _branded_dashboard(index, server).body
     assert b"/prefix/api/branding/image?slot=dark" in html
-    assert b"/prefix/logo_horizontal_dark.png" in html
+    assert b"/prefix/logo_horizontal_dark.svg" in html
     assert b"/prefix/api/branding/manifest.webmanifest" in html
 
     manifest = (await client.get(PUBLIC + "/manifest.webmanifest")).json()
@@ -178,7 +247,7 @@ async def test_independent_slots_and_optional_reuse(env, tmp_path):
             if slot in fields
         }
         response = await client.put(
-            ADMIN, headers=admin, data={"show_version": "true", **fields}, files=files
+            ADMIN, headers=admin, data={"show_version": "false", **fields}, files=files
         )
         assert response.status_code == 200, response.text
         return response.json()

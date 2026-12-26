@@ -1,4 +1,4 @@
-import { brandMark, useBranding } from "../../context/branding";
+import { brandMascot, useBranding } from "../../context/branding";
 import {
   useCallback,
   useEffect,
@@ -87,7 +87,7 @@ export default function OnboardingGuide({
   open,
   onClose,
 }: OnboardingGuideProps) {
-  const customMark = brandMark(useBranding());
+  const customMascot = brandMascot(useBranding());
   const { t } = useTranslation();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -205,10 +205,10 @@ export default function OnboardingGuide({
       >
         <div className={styles.intro}>
           <img
-            src={customMark ?? publicUrl("octop-mascot-peek.webp")}
+            src={customMascot ?? publicUrl("dingguagua-mascot.png")}
             alt=""
             className={styles.mascot}
-            style={customMark ? { marginBottom: 8 } : undefined}
+            style={customMascot ? { marginBottom: 8 } : undefined}
             draggable={false}
           />
           <h3 className={styles.heroTitle}>{t("onboarding.intro.title")}</h3>

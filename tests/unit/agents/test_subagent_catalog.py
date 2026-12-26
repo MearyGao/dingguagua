@@ -118,6 +118,18 @@ def test_catalog_loads_agent_files(tmp_path: Path) -> None:
     assert "Software Architect" in item.content_for("en")
 
 
+def test_catalog_skips_agent_file_with_invalid_utf8(tmp_path: Path) -> None:
+    library = _make_library(tmp_path)
+    bad_file = library / "library" / "en" / "engineering" / "engineering-broken.md"
+    bad_file.write_bytes(b"---\nname: broken\ndescription: invalid \xa3\n---\n")
+
+    catalog = SubagentCatalog(library)
+    catalog.refresh()
+
+    assert catalog.get("engineering-broken") is None
+    assert catalog.get(_SA_SLUG) is not None
+
+
 def test_catalog_filters_by_division_and_query(tmp_path: Path) -> None:
     catalog = SubagentCatalog(_make_library(tmp_path))
     catalog.refresh()

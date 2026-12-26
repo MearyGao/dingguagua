@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import mimetypes
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from html import escape
@@ -193,6 +194,8 @@ _LOGO_FILES: dict[str, ImageSlot] = {
     "logo_vertical_white.svg": "mark",
     "logo_horizontal_dark.png": "light",
     "logo_horizontal_white.png": "dark",
+    "logo_horizontal_dark.svg": "light",
+    "logo_horizontal_white.svg": "dark",
     "apple-touch-icon.png": "apple",
     "pwa-192.png": "mark",
     "pwa-512.png": "pwa",
@@ -221,9 +224,12 @@ def _branded_dashboard(index: Path, server: OctopServer) -> HTMLResponse | None:
     html = index.read_text(encoding="utf-8")
     for filename in (
         "favico.svg",
+        "logo_mark.svg",
         "apple-touch-icon.png",
         "logo_horizontal_dark.png",
         "logo_horizontal_white.png",
+        "logo_horizontal_dark.svg",
+        "logo_horizontal_white.svg",
     ):
         slot = view.resolve(_LOGO_FILES[filename])
         if slot:
@@ -232,11 +238,25 @@ def _branded_dashboard(index: Path, server: OctopServer) -> HTMLResponse | None:
             )
     if view.mark:
         html = html.replace('type="image/svg+xml"', 'type="image/png"', 1)
+    if view.mark or view.page_title:
         html = html.replace(
             'manifest.json"', f'api/branding/manifest.webmanifest?v={view.revision}"'
         )
     if view.page_title:
-        html = html.replace("<title>Octop</title>", f"<title>{escape(view.page_title)}</title>", 1)
+        name = escape(view.page_title)
+        html = html.replace(
+            '<span class="octop-boot-name">鼎呱呱</span>',
+            f'<span class="octop-boot-name">{name}</span>',
+        ).replace(
+            'name="apple-mobile-web-app-title" content="鼎呱呱"',
+            f'name="apple-mobile-web-app-title" content="{name}"',
+        )
+        html = re.sub(
+            r"<title>[^<]*</title>",
+            lambda _: f"<title>{name}</title>",
+            html,
+            count=1,
+        )
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 

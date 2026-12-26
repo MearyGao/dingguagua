@@ -1,3 +1,6 @@
+import type { Branding } from "../../api/modules/branding";
+import { brandedExpertAvatar } from "../../context/branding";
+import { publicUrl } from "../../utils/publicUrl";
 import { getAuthToken } from "../../api/request";
 
 const BLOCKED_PROXY_PREFIXES = [
@@ -36,6 +39,10 @@ export function isStaticAvatarAssetPath(rawPath: unknown): rawPath is string {
     !trimmed.includes("..") &&
     !trimmed.includes("://")
   );
+}
+
+export function resolveStaticAvatarAssetUrl(path: string, branding: Branding) {
+  return brandedExpertAvatar(path, branding) ?? publicUrl(path.trim());
 }
 
 export function buildProxyRequestInit(

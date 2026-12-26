@@ -14,7 +14,7 @@ import AvatarDropdown from "../components/AvatarDropdown";
 import CurrentVersionBadge from "../components/CurrentVersionBadge";
 import { ArrowLeftRight, ChevronDown, PanelLeftClose, X } from "lucide-react";
 import cx from "classnames";
-import { useTheme } from "../context/ThemeContext";
+import BrandIdentity from "../components/BrandIdentity";
 import { useLayoutMode } from "../context/LayoutModeContext";
 import { useDesktopChromeStyle } from "../hooks/useDesktopChrome";
 import { useUserRole } from "../hooks/useUserRole";
@@ -42,8 +42,7 @@ import {
 import { preferencesApi } from "../api/modules/preferences";
 import { pluginsApi, type PluginAppItem } from "../api/modules/plugins";
 import { PLUGINS_CHANGED_EVENT } from "../pages/Admin/Plugins/pluginsEvents";
-import { publicUrl } from "../utils/publicUrl";
-import { useBranding, wordmark, brandMark } from "../context/branding";
+import { useBranding } from "../context/branding";
 import {
   COLLAPSED_WIDTH,
   EXPANDED_WIDTH,
@@ -435,7 +434,6 @@ export default function Sidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const { t, i18n } = useTranslation();
-  const { isDark } = useTheme();
   const branding = useBranding();
   const role = useUserRole();
   const user = useCurrentUser();
@@ -523,7 +521,6 @@ export default function Sidebar({
   // macOS traffic lights sit above the brand; Windows already has its own
   // caption row, so the logo starts at the top of the rail.
   const reserveTrafficLightBand = desktopChrome === "mac";
-  const wordmarkSrc = wordmark(branding, isDark);
 
   const selectMinimalPane = useCallback(
     (pane: MinimalNavPane, opts?: { expand?: boolean }) => {
@@ -565,31 +562,20 @@ export default function Sidebar({
   const centerDrawerLogo = isMobile && !branding.show_version;
   const brandInner = (
     <>
-      <img
-        src={
-          isRailCollapsed
-            ? brandMark(branding) ?? publicUrl("logo_mark.svg")
-            : wordmarkSrc
+      <BrandIdentity
+        iconOnly={isRailCollapsed}
+        size={isRailCollapsed ? 26 : isMobile ? 38 : 36}
+        className={!isRailCollapsed && !isMobile ? styles.wordmark : undefined}
+        iconClassName={
+          isRailCollapsed && !branding.mark
+            ? styles.brandMarkCollapsed
+            : undefined
         }
-        alt="Octop"
-        className={cx(
-          !isRailCollapsed && !isMobile && styles.wordmark,
-          isRailCollapsed && !branding.mark && styles.brandMarkCollapsed,
-        )}
-        style={{
-          height: isRailCollapsed ? 26 : isMobile ? 38 : undefined,
-          width: "auto",
-          maxWidth: isRailCollapsed
-            ? 36
-            : centerDrawerLogo
-            ? "calc(100% - 80px)"
-            : isMobile
-            ? 190
-            : undefined,
-          objectFit: "contain",
-          display: "block",
-          flexShrink: 0,
-        }}
+        style={
+          isMobile
+            ? { maxWidth: centerDrawerLogo ? "calc(100% - 80px)" : 190 }
+            : undefined
+        }
       />
       {!isRailCollapsed && !isMobile && branding.show_version && (
         /* Let the version badges shrink without squeezing the wordmark. */

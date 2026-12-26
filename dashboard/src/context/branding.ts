@@ -9,12 +9,14 @@ import { publicUrl } from "../utils/publicUrl";
 
 export const defaultBranding: Branding = {
   revision: "",
-  show_version: true,
+  show_version: false,
   page_title: "",
   mark: false,
+  mascot: false,
   use_mark: false,
   light: false,
   dark: false,
+  desktop: false,
 };
 
 let current = defaultBranding;
@@ -32,13 +34,20 @@ export function brandMark(view = current) {
   return view.mark ? brandImage(view, "mark") : undefined;
 }
 
-export function wordmark(view: Branding, dark: boolean) {
-  const slot = dark ? "dark" : "light";
-  if (view[slot]) return brandImage(view, slot);
-  if (view.use_mark && view.mark) return brandImage(view, "mark");
-  return publicUrl(
-    dark ? "logo_horizontal_white.png" : "logo_horizontal_dark.png",
-  );
+export function brandMascot(view = current) {
+  return view.mascot ? brandImage(view, "mascot") : undefined;
+}
+
+/** The bundled general assistant portraits follow the configured agent mascot. */
+export function brandedExpertAvatar(url: string, view: Branding) {
+  const path = url.trim().split(/[?#]/, 1)[0];
+  if (
+    path === "/experts/avatars/default.svg" ||
+    path === "/experts/avatars/general-assistant.svg"
+  ) {
+    return brandMascot(view) ?? publicUrl("dingguagua-mascot.png");
+  }
+  return undefined;
 }
 
 export function applyBranding(view: Branding) {
@@ -52,16 +61,17 @@ export function applyBranding(view: Branding) {
   );
   if (icon) {
     icon.type = view.mark ? "image/png" : "image/svg+xml";
-    icon.href = brandMark() ?? publicUrl("favico.svg");
+    icon.href = brandMark() ?? publicUrl("dingguagua-logo.png");
   }
   if (apple)
     apple.href = view.mark
       ? brandImage(view, "apple")
       : publicUrl("apple-touch-icon.png");
   if (manifest)
-    manifest.href = view.mark
-      ? getApiUrl(`/branding/manifest.webmanifest?v=${view.revision}`)
-      : publicUrl("manifest.json");
+    manifest.href =
+      view.mark || view.page_title
+        ? getApiUrl(`/branding/manifest.webmanifest?v=${view.revision}`)
+        : publicUrl("manifest.json");
   try {
     localStorage.setItem(
       "octop:branding:" + publicUrl(""),

@@ -6,6 +6,7 @@ import io
 import json
 import socket
 import ssl
+import threading
 import zipfile
 from email.message import EmailMessage
 from pathlib import Path
@@ -15,6 +16,7 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 import octop.infra.market.http as market_http
+import octop.infra.market.source as market_source
 from octop.infra.market import (
     PortalMarketError,
     clear_market_cache,
@@ -144,6 +146,122 @@ def test_portal_failure_does_not_fetch_object_index(monkeypatch: pytest.MonkeyPa
     with pytest.raises(PortalMarketError, match="timeout"):
         list_market_plugins()
     assert calls == ["https://octop.cloud/api/market/plugins"]
+
+
+def test_portal_cache_ttl_starts_after_slow_load(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [0.0]
+    calls = 0
+
+    def fake_load(scope: str) -> list[dict[str, Any]]:
+        nonlocal calls
+        assert scope == "experts"
+        calls += 1
+        clock[0] += 31.0
+        return [{"slug": "writing"}]
+
+    monkeypatch.setattr(market_source, "_CACHE_TTL_SECONDS", 30.0)
+    monkeypatch.setattr(market_source.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(market_source, "_load_portal", fake_load)
+
+    assert market_source.cached("experts") == [{"slug": "writing"}]
+    assert market_source.cached("experts") == [{"slug": "writing"}]
+    assert calls == 1
+
+
+def test_portal_cache_refreshes_each_scope_independently(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plugin_started = threading.Event()
+    release_plugin = threading.Event()
+    results: dict[str, list[dict[str, Any]]] = {}
+    errors: list[BaseException] = []
+
+    def fake_load(scope: str) -> list[dict[str, Any]]:
+        if scope == "plugins":
+            plugin_started.set()
+            assert release_plugin.wait(timeout=2)
+        return [{"id": scope}]
+
+    def read(scope: str) -> None:
+        try:
+            results[scope] = market_source.cached(scope)
+        except BaseException as exc:  # pragma: no cover - asserted below
+            errors.append(exc)
+
+    monkeypatch.setattr(market_source, "_load_portal", fake_load)
+    plugin_thread = threading.Thread(target=read, args=("plugins",))
+    expert_thread = threading.Thread(target=read, args=("experts",))
+
+    plugin_thread.start()
+    assert plugin_started.wait(timeout=2)
+    expert_thread.start()
+    expert_thread.join(timeout=1)
+    try:
+        assert not expert_thread.is_alive()
+        assert results["experts"] == [{"id": "experts"}]
+    finally:
+        release_plugin.set()
+        plugin_thread.join(timeout=2)
+        expert_thread.join(timeout=2)
+    assert errors == []
+
+
+def test_portal_cache_coalesces_concurrent_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    load_started = threading.Event()
+    release_load = threading.Event()
+    calls = 0
+    results: list[list[dict[str, Any]]] = []
+
+    def fake_load(scope: str) -> list[dict[str, Any]]:
+        nonlocal calls
+        assert scope == "experts"
+        calls += 1
+        load_started.set()
+        assert release_load.wait(timeout=2)
+        return [{"slug": "writing"}]
+
+    def read() -> None:
+        results.append(market_source.cached("experts"))
+
+    monkeypatch.setattr(market_source, "_load_portal", fake_load)
+    first = threading.Thread(target=read)
+    second = threading.Thread(target=read)
+
+    first.start()
+    assert load_started.wait(timeout=2)
+    second.start()
+    release_load.set()
+    first.join(timeout=2)
+    second.join(timeout=2)
+
+    assert not first.is_alive()
+    assert not second.is_alive()
+    assert results == [[{"slug": "writing"}], [{"slug": "writing"}]]
+    assert calls == 1
+
+
+def test_portal_cache_serves_stale_data_when_refresh_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [0.0]
+    calls = 0
+
+    def fake_load(scope: str) -> list[dict[str, Any]]:
+        nonlocal calls
+        assert scope == "experts"
+        calls += 1
+        if calls > 1:
+            raise PortalMarketError("upstream down")
+        return [{"slug": "cached"}]
+
+    monkeypatch.setattr(market_source, "_CACHE_TTL_SECONDS", 30.0)
+    monkeypatch.setattr(market_source.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(market_source, "_load_portal", fake_load)
+
+    assert market_source.cached("experts") == [{"slug": "cached"}]
+    clock[0] = 31.0
+    assert market_source.cached("experts") == [{"slug": "cached"}]
+    assert calls == 2
 
 
 def test_install_portal_expert_extracts_library(

@@ -1,4 +1,6 @@
-name: Octop Desktop Package
+name: 鼎呱呱桌面安装包
+run-name: >-
+  ${{ inputs.branding_revision != '' && format('鼎呱呱品牌安装包 {0}', inputs.branding_revision) || '鼎呱呱桌面安装包' }}
 
 # 正式发版：Auto Tag 在打 v* 后与 Release / Docker Publish 一并 dispatch。
 # 每个原生 runner 打便携 zip + Electron 安装包，upsert 到同一 GitHub Release，
@@ -41,6 +43,16 @@ on:
         type: string
       attach_from_run:
         description: "Existing workflow run ID — attach its Octop-* artifacts and skip the 6-platform rebuild"
+        required: false
+        default: ""
+        type: string
+      branding_url:
+        description: "Public URL of the published square PNG logo"
+        required: false
+        default: ""
+        type: string
+      branding_revision:
+        description: "Published branding revision; enables branded installer naming"
         required: false
         default: ""
         type: string
@@ -162,6 +174,21 @@ jobs:
           VER=$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' pyproject.toml | head -1)
           echo "OCTOP_VERSION=${VER}" >> "$GITHUB_ENV"
           echo "version=${VER}"
+
+      - name: Apply published desktop icon
+        if: ${{ inputs.branding_revision != '' }}
+        env:
+          BRANDING_URL: ${{ inputs.branding_url }}
+          BRANDING_REVISION: ${{ inputs.branding_revision }}
+          BRANDING_PLATFORM: ${{ matrix.plat }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check Pillow
+          python3 desktop/scripts/prepare-branding-icon.py
+
+      - name: Name branded installer
+        if: ${{ inputs.branding_revision != '' }}
+        run: echo "OCTOP_BRANDING_REVISION=-brand-${{ inputs.branding_revision }}" >> "$GITHUB_ENV"
 
       - uses: actions/download-artifact@v8
         with:
@@ -335,7 +362,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: startsWith(matrix.plat, 'darwin-')
         with:
-          path: desktop/src/release/Octop-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}.dmg
+          path: desktop/src/release/Octop-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}${{ inputs.branding_revision != '' && format('-brand-{0}', inputs.branding_revision) || '' }}.dmg
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -343,7 +370,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: startsWith(matrix.plat, 'darwin-')
         with:
-          path: desktop/src/release/Octop-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}.zip
+          path: desktop/src/release/Octop-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}${{ inputs.branding_revision != '' && format('-brand-{0}', inputs.branding_revision) || '' }}.zip
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -351,7 +378,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: startsWith(matrix.plat, 'windows-')
         with:
-          path: desktop/src/release/Octop-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}.exe
+          path: desktop/src/release/Octop-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}${{ inputs.branding_revision != '' && format('-brand-{0}', inputs.branding_revision) || '' }}.exe
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -359,7 +386,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: startsWith(matrix.plat, 'linux-')
         with:
-          path: desktop/src/release/Octop-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}.deb
+          path: desktop/src/release/Octop-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}${{ inputs.branding_revision != '' && format('-brand-{0}', inputs.branding_revision) || '' }}.deb
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -367,7 +394,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: startsWith(matrix.plat, 'linux-')
         with:
-          path: desktop/src/release/Octop-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}.rpm
+          path: desktop/src/release/Octop-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}${{ inputs.branding_revision != '' && format('-brand-{0}', inputs.branding_revision) || '' }}.rpm
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -385,6 +412,9 @@ jobs:
       (
         (github.event_name == 'workflow_dispatch' &&
          github.event.inputs.attach_from_run != '') ||
+        (github.event_name == 'workflow_dispatch' &&
+         github.event.inputs.branding_revision != '' &&
+         github.event.inputs.release_tag != '') ||
         (github.event_name == 'workflow_dispatch' &&
          github.event.inputs.attach_release == 'true' &&
          github.event.inputs.release_tag != '') ||

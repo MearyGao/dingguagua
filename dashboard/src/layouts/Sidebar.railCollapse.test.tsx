@@ -21,9 +21,6 @@ vi.mock("../components/AvatarDropdown", () => ({
 vi.mock("../components/AppVersionBadge", () => ({
   default: () => null,
 }));
-vi.mock("../components/CurrentVersionBadge", () => ({
-  default: () => null,
-}));
 vi.mock("../hooks/useUpdateStatus", () => ({
   useUpdateStatus: () => ({ hasUpdate: false }),
 }));
@@ -51,8 +48,7 @@ function renderSidebar(opts: {
 }
 
 /**
- * Desktop fold control sits in the brand row, to the right of the version
- * and against the rail's right edge.
+ * Desktop fold control sits at the right edge of the brand row.
  */
 describe("nav rail fold control", () => {
   beforeEach(() => {
@@ -76,6 +72,9 @@ describe("nav rail fold control", () => {
     );
     const button = screen.getByRole("button", { name: "收起导航栏" });
     const row = container.querySelector(`.${styles.brandRow}`);
+    const logo = row?.querySelector("img")?.parentElement;
+    expect(logo).toHaveTextContent("app.pageTitle");
+    expect(Array.from(row?.children ?? [])).toEqual([logo, button]);
     expect(row?.lastElementChild).toBe(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
     expect(button.querySelector("svg")?.getAttribute("class")).toContain(
@@ -90,18 +89,21 @@ describe("nav rail fold control", () => {
     const { container } = renderSidebar({ collapsed: false });
     const row = container.querySelector<HTMLElement>(`.${styles.brandRow}`)!;
     const fold = row.lastElementChild;
-    expect(row.querySelector(`.${styles.brandMeta}`)).toBeInTheDocument();
+    expect(row).toHaveClass(styles.brandRowAligned);
+    expect(row.querySelector(`.${styles.brandMeta}`)).toBeNull();
     try {
-      act(() => applyBranding({ ...defaultBranding, show_version: false }));
-      expect(row).toHaveClass(styles.brandRowAligned);
-      expect(row.querySelector("img")).toHaveClass(styles.wordmark);
-      expect(row.querySelector(`.${styles.brandMeta}`)).toBeNull();
+      act(() => applyBranding({ ...defaultBranding, show_version: true }));
+      expect(row).not.toHaveClass(styles.brandRowAligned);
+      expect(row.querySelector("img")?.parentElement).toHaveClass(
+        styles.wordmark,
+      );
+      expect(row.querySelector(`.${styles.brandMeta}`)).toBeInTheDocument();
       expect(row.lastElementChild).toBe(fold);
     } finally {
       act(() => applyBranding(defaultBranding));
     }
-    expect(row).not.toHaveClass(styles.brandRowAligned);
-    expect(row.querySelector(`.${styles.brandMeta}`)).toBeInTheDocument();
+    expect(row).toHaveClass(styles.brandRowAligned);
+    expect(row.querySelector(`.${styles.brandMeta}`)).toBeNull();
   });
 
   it("does not cover the mark when the rail is collapsed", () => {

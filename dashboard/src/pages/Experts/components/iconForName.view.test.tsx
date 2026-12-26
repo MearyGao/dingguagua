@@ -1,5 +1,5 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const imageState = {
   src: "",
@@ -7,10 +7,19 @@ const imageState = {
 };
 
 vi.mock("../../../hooks/useAuthImageSrc", () => ({
-  useAuthImageSrc: () => imageState,
+  useAuthImageSrc: (url: string) =>
+    url.startsWith("/api/agents/")
+      ? imageState
+      : { src: url, loadState: "ready" },
 }));
 
+import { applyBranding, defaultBranding } from "../../../context/branding";
 import { ExpertIcon } from "./iconForName";
+
+afterEach(() => {
+  act(() => applyBranding(defaultBranding));
+  vi.unstubAllGlobals();
+});
 
 describe("ExpertIcon portrait loading", () => {
   it("shows a gray placeholder instead of the default icon while loading", () => {
@@ -45,4 +54,30 @@ describe("ExpertIcon portrait loading", () => {
     expect(container.querySelector("svg")).toBeTruthy();
     expect(container.querySelector("img")).toBeNull();
   });
+});
+
+it("uses the default agent mascot for general assistant portraits", () => {
+  vi.stubGlobal("BASE_URL", "");
+  const general = "/experts/avatars/general-assistant.svg";
+  const other = "/experts/avatars/engineering-expert.svg";
+  const { container } = render(
+    <>
+      <ExpertIcon iconUrl={general} />
+      <ExpertIcon iconUrl={other} />
+    </>,
+  );
+  const [assistant, custom] = container.querySelectorAll("img");
+  expect(assistant).toHaveAttribute("src", "/dingguagua-mascot.png");
+  for (const revision of ["a".repeat(20), "b".repeat(20)]) {
+    act(() =>
+      applyBranding({ ...defaultBranding, mascot: true, revision }),
+    );
+    expect(assistant).toHaveAttribute(
+      "src",
+      "/api/branding/image?slot=mascot&v=" + revision,
+    );
+    expect(custom).toHaveAttribute("src", other);
+  }
+  act(() => applyBranding(defaultBranding));
+  expect(assistant).toHaveAttribute("src", "/dingguagua-mascot.png");
 });

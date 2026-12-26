@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
-import { Button, Checkbox, Input, Switch, Tooltip } from "antd";
+import { Button, Input, Switch, Tooltip } from "antd";
 import { Crop, RotateCcw, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { brandingApi } from "../../../api/modules/appConfig";
 import { ApiResponseError } from "../../../api/responseError";
-import { brandImage, type LogoSlot } from "../../../api/modules/branding";
-import {
-  applyBranding,
-  defaultBranding,
-  useBranding,
-  wordmark,
-} from "../../../context/branding";
+import { brandImage } from "../../../api/modules/branding";
+import { applyBranding, useBranding } from "../../../context/branding";
 import { message } from "../../../utils/antdMessage";
 import { publicUrl } from "../../../utils/publicUrl";
 import LogoCropDialog from "./LogoCropDialog";
@@ -24,9 +19,16 @@ import {
 import panel from "./AppConfigPanel.module.less";
 import styles from "./BrandingSection.module.less";
 
-const slots = ["mark", "light", "dark"] as const;
+const slots = ["mark", "mascot", "desktop"] as const;
 const maxTitleLength = 64;
-type Changes = Partial<Record<LogoSlot, LogoDraft | null>>;
+const desktopWorkflowUrl =
+  "https://github.com/MearyGao/dingguagua/actions/workflows/octop-desktop.yml";
+type ImageSlot = (typeof slots)[number];
+type Changes = {
+  mark?: LogoDraft | null;
+  mascot?: File | null;
+  desktop?: File | null;
+};
 
 function usePreview(file?: File | null) {
   const [url, setUrl] = useState<string>();
@@ -48,28 +50,16 @@ export default function BrandingSection() {
   const [changes, setChanges] = useState<Changes>({});
   const [version, setVersion] = useState<boolean>();
   const [titleDraft, setTitleDraft] = useState<string>();
-  const [reuse, setReuse] = useState<boolean>();
-  const [error, setError] = useState<{ slot: LogoSlot; text: string }>();
+  const [error, setError] = useState<{ slot: ImageSlot; text: string }>();
   const [busy, setBusy] = useState<"check" | "save">();
-  const [editing, setEditing] = useState<{
-    slot: LogoSlot;
-    draft: LogoDraft;
-  }>();
-  const originalUrl = usePreview(editing?.draft.source.file);
+  const [editing, setEditing] = useState<LogoDraft>();
+  const originalUrl = usePreview(editing?.source.file);
   const draft = {
     mark: usePreview(changes.mark?.file),
-    light: usePreview(changes.light?.file),
-    dark: usePreview(changes.dark?.file),
+    mascot: usePreview(changes.mascot),
+    desktop: usePreview(changes.desktop),
   };
 
-  function hasImage(slot: LogoSlot) {
-    return changes[slot] === undefined ? saved[slot] : Boolean(changes[slot]);
-  }
-
-  const custom = slots.some(hasImage);
-  const canReuse =
-    hasImage("mark") && (!hasImage("light") || !hasImage("dark"));
-  const useMark = canReuse && (reuse ?? saved.use_mark);
   const showVersion = version ?? saved.show_version;
   const pageTitle = titleDraft ?? saved.page_title;
   const trimmedTitle = pageTitle.trim();
@@ -78,29 +68,19 @@ export default function BrandingSection() {
   const dirty =
     Object.keys(changes).length > 0 ||
     trimmedTitle !== saved.page_title ||
-    showVersion !== saved.show_version ||
-    useMark !== saved.use_mark;
+    showVersion !== saved.show_version;
 
-  function inherits(slot: LogoSlot) {
-    return slot !== "mark" && useMark && !hasImage(slot);
+  function preview(slot: ImageSlot) {
+    if (draft[slot]) return draft[slot];
+    if (changes[slot] === undefined && saved[slot])
+      return brandImage(saved, slot);
+    if (slot === "mark")
+      return publicUrl("dingguagua-logo.png") + "?builtin=1";
+    if (slot === "desktop") return publicUrl("desktop-icon-default.png");
+    return publicUrl("dingguagua-mascot.png");
   }
 
-  function preview(slot: LogoSlot) {
-    const source = inherits(slot) ? "mark" : slot;
-    if (hasImage(source))
-      return (
-        draft[source] ?? (saved[source] ? brandImage(saved, source) : undefined)
-      );
-    // These legacy URLs normally resolve to the saved brand. During a reset
-    // preview, show the original file even before the change is published.
-    const original =
-      source === "mark"
-        ? publicUrl("favico.svg")
-        : wordmark(defaultBranding, source === "dark");
-    return original + "?builtin=1";
-  }
-
-  function undo(slot: LogoSlot) {
+  function undo(slot: ImageSlot) {
     setError(undefined);
     setChanges((prev) => {
       const next = { ...prev };
@@ -109,12 +89,12 @@ export default function BrandingSection() {
     });
   }
 
-  function clearImage(slot: LogoSlot) {
+  function clearImage(slot: ImageSlot) {
     setError(undefined);
     setChanges((prev) => ({ ...prev, [slot]: null }));
   }
 
-  async function select(slot: LogoSlot, file?: File) {
+  async function select(slot: ImageSlot, file?: File) {
     if (!file) return;
     const name = t(`branding.${slot}`);
     const reject = (text: string) => setError({ slot, text });
@@ -142,13 +122,17 @@ export default function BrandingSection() {
         return;
       }
       setError(undefined);
-      const crop = initialCrop(slot);
-      const next = { source, crop, file };
-      if (crop.ratio !== width / height) {
-        setEditing({ slot, draft: next });
+      if (slot === "mascot" || slot === "desktop") {
+        setChanges((prev) => ({ ...prev, [slot]: file }));
         return;
       }
-      setChanges((prev) => ({ ...prev, [slot]: next }));
+      const crop = initialCrop("mark");
+      const next = { source, crop, file };
+      if (crop.ratio !== width / height) {
+        setEditing(next);
+        return;
+      }
+      setChanges((prev) => ({ ...prev, mark: next }));
     } catch {
       reject(t("branding.invalid", { slot: name }));
     } finally {
@@ -161,24 +145,38 @@ export default function BrandingSection() {
     setTitleDraft(undefined);
     setVersion(undefined);
     setError(undefined);
-    setReuse(undefined);
   }
 
   async function save() {
     const data = new FormData();
     data.set("show_version", String(showVersion));
     if (trimmedTitle !== saved.page_title) data.set("page_title", trimmedTitle);
-    const reset = slots.every((slot) => changes[slot] === null);
-    if (reset) data.set("reset", "true");
-    else if (useMark !== saved.use_mark) data.set("use_mark", String(useMark));
+    if (changes.mark) data.set("mark", changes.mark.file);
+    if (changes.mascot) data.set("mascot", changes.mascot);
+    if (changes.desktop) data.set("desktop", changes.desktop);
     for (const slot of slots) {
-      const value = changes[slot];
-      if (value) data.set(slot, value.file);
-      else if (!reset && value === null) data.append("clear", slot);
+      if (changes[slot] === null) data.append("clear", slot);
     }
     setBusy("save");
     try {
-      applyBranding(await brandingApi.save(data));
+      const published = await brandingApi.save(data);
+      if (
+        ((changes.mascot !== undefined &&
+          published.mascot !== Boolean(changes.mascot)) ||
+          (changes.desktop !== undefined &&
+            published.desktop !== Boolean(changes.desktop)))
+      ) {
+        const slot = changes.desktop !== undefined ? "desktop" : "mascot";
+        setError({
+          slot,
+          text:
+            slot === "mascot"
+              ? t("branding.mascotNotSaved")
+              : t("branding.imageNotSaved", { slot: t(`branding.${slot}`) }),
+        });
+        return;
+      }
+      applyBranding(published);
       discard();
       message.success({ key: "branding-saved", content: t("branding.saved") });
     } catch (error) {
@@ -206,27 +204,9 @@ export default function BrandingSection() {
       aria-labelledby="branding-title"
     >
       <div className={panel.sectionHeader}>
-        <div className={styles.row}>
-          <h4 className={panel.sectionTitle} id="branding-title">
-            {t("branding.title")}
-          </h4>
-          {custom && (
-            <Button
-              size="small"
-              type="link"
-              disabled={!!busy}
-              onClick={() => {
-                setError(undefined);
-                setReuse(false);
-                setChanges(
-                  saved.revision ? { mark: null, light: null, dark: null } : {},
-                );
-              }}
-            >
-              {t("branding.reset")}
-            </Button>
-          )}
-        </div>
+        <h4 className={panel.sectionTitle} id="branding-title">
+          {t("branding.title")}
+        </h4>
         <p className={panel.sectionHint}>{t("branding.description")}</p>
       </div>
       <div className={styles.grid}>
@@ -261,7 +241,7 @@ export default function BrandingSection() {
                   document.getElementById(`brand-${slot}`)?.click()
                 }
               >
-                <span className={styles[slot]}>
+                <span className={styles.imagePreview}>
                   <img src={preview(slot)} alt={name} />
                 </span>
                 <span className={styles.label}>
@@ -270,26 +250,27 @@ export default function BrandingSection() {
                 </span>
                 <span className={styles.info} id={`brand-info-${slot}`}>
                   {t(
-                    inherits(slot)
-                      ? "branding.linked"
-                      : value !== undefined
+                    value !== undefined
                       ? "branding.pending"
-                      : hasImage(slot)
+                      : saved[slot]
                       ? "branding.custom"
                       : "branding.builtin",
                   )}
                 </span>
               </button>
+              {slot === "desktop" && (
+                <p className={panel.sectionHint}>{t("branding.desktopHint")}</p>
+              )}
               {value !== undefined && (
                 <div className={styles.actions}>
-                  {value && (
+                  {slot === "mark" && changes.mark && (
                     <Button
                       size="small"
                       type="text"
                       icon={<Crop size={14} />}
                       disabled={!!busy}
                       aria-label={t("branding.editTitle", { slot: name })}
-                      onClick={() => setEditing({ slot, draft: value })}
+                      onClick={() => setEditing(changes.mark ?? undefined)}
                     >
                       {t("branding.adjust")}
                     </Button>
@@ -305,7 +286,7 @@ export default function BrandingSection() {
                   </Button>
                 </div>
               )}
-              {value === undefined && hasImage(slot) && (
+              {value === undefined && saved[slot] && (
                 <Tooltip title={t("branding.clear", { slot: name })}>
                   <Button
                     className={styles.clear}
@@ -325,20 +306,15 @@ export default function BrandingSection() {
       </div>
       {editing && originalUrl && (
         <LogoCropDialog
-          slot={editing.slot}
+          slot="mark"
           showVersion={showVersion}
-          draft={editing.draft}
+          draft={editing}
           url={originalUrl}
-          linked={
-            editing.slot === "mark"
-              ? slots.filter(inherits).map((slot) => t(`branding.${slot}`))
-              : []
-          }
+          linked={[]}
           onCancel={() => setEditing(undefined)}
-          onApply={(value, unlink) => {
+          onApply={(value) => {
             setError(undefined);
-            if (unlink) setReuse(false);
-            setChanges((prev) => ({ ...prev, [editing.slot]: value }));
+            setChanges((prev) => ({ ...prev, mark: value }));
             setEditing(undefined);
           }}
         />
@@ -353,16 +329,6 @@ export default function BrandingSection() {
         </p>
       )}
       <p className={panel.sectionHint}>{t("branding.requirements")}</p>
-      {canReuse && (
-        <Checkbox
-          className={styles.reuse}
-          disabled={!!busy}
-          checked={useMark}
-          onChange={(event) => setReuse(event.target.checked)}
-        >
-          {t("branding.reuse")}
-        </Checkbox>
-      )}
       <div className={styles.pageTitle}>
         <div>
           <label className={panel.sectionTitle} htmlFor="brand-page-title">
@@ -423,7 +389,16 @@ export default function BrandingSection() {
         >
           {t("branding.save")}
         </Button>
+        <Button
+          disabled={dirty || titleTooLong || !!busy}
+          onClick={() =>
+            window.open(desktopWorkflowUrl, "_blank", "noopener,noreferrer")
+          }
+        >
+          {t("branding.buildDesktop")}
+        </Button>
       </div>
+      <p className={panel.sectionHint}>{t("branding.buildDesktopHint")}</p>
     </section>
   );
 }

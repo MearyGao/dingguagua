@@ -117,6 +117,8 @@ describe("AvatarDropdown personal settings", () => {
     render(<AvatarDropdown user={user} placement="sidebar" />);
 
     await view.click(screen.getByRole("button", { name: /Ada/ }));
+    expect(screen.queryByText("account.projectUrl")).not.toBeInTheDocument();
+    expect(screen.queryByText("account.helpFeedback")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "account.changePassword" }),
     ).not.toBeInTheDocument();

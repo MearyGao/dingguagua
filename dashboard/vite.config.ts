@@ -213,7 +213,7 @@ export default defineConfig(({ mode }) => {
                 sameOrigin &&
                 (url.pathname.endsWith("/api/branding/image") ||
                   (!url.pathname.includes("/api/") &&
-                    /\/(?:favico\.svg|logo_(?:mark|vertical_dark|vertical_white)\.svg|logo_horizontal_(?:dark|white)\.png|pwa-(?:192|512)\.png|apple-touch-icon\.png)$/.test(
+                    /\/(?:favico\.svg|logo_(?:mark|vertical_dark|vertical_white)\.svg|logo_horizontal_(?:dark|white)\.(?:png|svg)|pwa-(?:192|512)\.png|apple-touch-icon\.png)$/.test(
                       url.pathname,
                     ))),
               handler: "NetworkFirst",
