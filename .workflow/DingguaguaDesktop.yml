@@ -1,4 +1,4 @@
-version: "1.0"
+{version: "1.0", name: dingguagua-desktop-linux, displayName: "鼎呱呱桌面构建（Linux）", stages: [{name: build, displayName: "构建", strategy: naturally, trigger: auto, steps: [{step: build@nodejs, name: build_nodejs, displayName: "Nodejs 构建", nodeVersion: "20.11.1", commands: ["npm --prefix dashboard ci", "npm --prefix dashboard run build:prod"], artifacts: [{name: DASHBOARD_BUILD, path: ["./src/octop/dashboard"], type: ".tar.gz"}], notify: [], strategy: {retry: "0", resource: {cpu: "2", memory: "4"}}}]}], triggers: {trigger: manual}, notify: [], strategy: {blocking: true}}version: "1.0"
 name: dingguagua-desktop-linux
 displayName: 鼎呱呱桌面构建（Linux）
 stages:
