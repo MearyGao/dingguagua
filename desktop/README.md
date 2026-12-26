@@ -246,25 +246,24 @@ From repo root:
 make -f desktop/portable/Makefile green
 ```
 
-CI: `.github/workflows/octop-desktop.yml` builds one package per native
-platform/arch (`darwin-arm64`, `darwin-amd64`, `linux-arm64`, `linux-amd64`,
-`windows-arm64`, `windows-amd64`). The green zip matches the published image
-and includes the `browser` extra only. Desktop, OCR, and local embedding stay
-on the Docker `:<version>-full` image. Pull requests, tags, and manual
-dispatch all build this one package. The workflow attaches
-`Octop-portable-<plat>-<version>.zip` to the GitHub Release, then mirrors it
-to COS. Each job bootstraps portable CPython, packages the zip, smoke-tests
-every frozen requirement, and bundles that exact zip plus the Dashboard into
-a native Electron installer. For macOS this produces DMG and ZIP, for Windows
-NSIS EXE, and for Linux deb and rpm. A deb install also places a desktop
-launcher for the account that ran `apt` (see
-`desktop/docs/DESKTOP_ARCHITECTURE.zh.md` §7.2). Installer files are named
-`Octop-desktop-<plat>-<version>.<ext>`. The portable manifest records the
-original Python version and the bundled zip's SHA-256. Installers are
+CI: `.github/workflows/octop-desktop.yml` builds Windows x64 and Apple silicon
+Mac only. The green zip matches the published image and includes the `browser`
+extra only. Desktop, OCR, and local embedding stay on the Docker
+`:<version>-full` image. Each job bootstraps portable CPython, packages the zip,
+smoke-tests every frozen requirement, and bundles that exact zip plus the
+Dashboard into a native Electron installer. GitHub Releases contain only the
+Windows NSIS EXE and Apple silicon macOS DMG. The submitted PNG supplies
+`resources/icon.png`, `resources/icon.ico`, and `resources/icon.icns`, so desktop
+builds do not fetch a branding image from a URL. The portable manifest records
+the original Python version and the bundled zip's SHA-256. Installers are
 unsigned and not notarized.
+Installer filenames use `dingguagua-desktop-<platform>-<version>.<ext>`, such
+as `dingguagua-desktop-windows-amd64-1.0.3.exe` and
+`dingguagua-desktop-darwin-arm64-1.0.3.dmg`.
 
-A `v*` tag triggers building all six platform/architecture variants and attaches
-both portable and desktop assets to the same GitHub Release. For a trial build
-without publishing a release, dispatch `octop-desktop.yml` on the feature branch
-with `platforms=all` and `attach_release=false`; download the artifacts from
-that workflow run. Do not dispatch on an older tag without the Electron source.
+A `v*` tag builds `windows-amd64` and `darwin-arm64` and attaches only the EXE
+and DMG to the GitHub Release. For a trial build without publishing a release,
+dispatch `octop-desktop.yml` on the feature branch with
+`platforms=windows-amd64,darwin-arm64` and `attach_release=false`; download the
+installer artifacts from that workflow run. Do not dispatch on an older tag
+without the Electron source.

@@ -9,7 +9,6 @@ export interface Branding {
   light: boolean;
   dark: boolean;
   mascot?: boolean;
-  desktop: boolean;
 }
 
 export type LogoSlot = "mark" | "light" | "dark" | "desktop";

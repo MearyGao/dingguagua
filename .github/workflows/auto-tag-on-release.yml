@@ -91,6 +91,6 @@ jobs:
           gh workflow run release.yml --ref "$tag"
           gh workflow run docker-publish.yml --ref "$tag"
           gh workflow run octop-desktop.yml --ref "$tag" \
-            -f platforms=all \
+            -f platforms=windows-amd64,darwin-arm64 \
             -f attach_release=true
           gh workflow run helm-publish.yml --ref "$tag" -f tag="$tag"

@@ -19,15 +19,12 @@ import {
 import panel from "./AppConfigPanel.module.less";
 import styles from "./BrandingSection.module.less";
 
-const slots = ["mark", "mascot", "desktop"] as const;
+const slots = ["mark", "mascot"] as const;
 const maxTitleLength = 64;
-const desktopWorkflowUrl =
-  "https://gitee.com/drtx/dingguagua";
 type ImageSlot = (typeof slots)[number];
 type Changes = {
   mark?: LogoDraft | null;
   mascot?: File | null;
-  desktop?: File | null;
 };
 
 function usePreview(file?: File | null) {
@@ -57,7 +54,6 @@ export default function BrandingSection() {
   const draft = {
     mark: usePreview(changes.mark?.file),
     mascot: usePreview(changes.mascot),
-    desktop: usePreview(changes.desktop),
   };
 
   const showVersion = version ?? saved.show_version;
@@ -74,9 +70,7 @@ export default function BrandingSection() {
     if (draft[slot]) return draft[slot];
     if (changes[slot] === undefined && saved[slot])
       return brandImage(saved, slot);
-    if (slot === "mark")
-      return publicUrl("dingguagua-logo.png") + "?builtin=1";
-    if (slot === "desktop") return publicUrl("desktop-icon-default.png");
+    if (slot === "mark") return publicUrl("dingguagua-logo.png") + "?builtin=1";
     return publicUrl("dingguagua-mascot.png");
   }
 
@@ -122,7 +116,7 @@ export default function BrandingSection() {
         return;
       }
       setError(undefined);
-      if (slot === "mascot" || slot === "desktop") {
+      if (slot === "mascot") {
         setChanges((prev) => ({ ...prev, [slot]: file }));
         return;
       }
@@ -153,7 +147,6 @@ export default function BrandingSection() {
     if (trimmedTitle !== saved.page_title) data.set("page_title", trimmedTitle);
     if (changes.mark) data.set("mark", changes.mark.file);
     if (changes.mascot) data.set("mascot", changes.mascot);
-    if (changes.desktop) data.set("desktop", changes.desktop);
     for (const slot of slots) {
       if (changes[slot] === null) data.append("clear", slot);
     }
@@ -161,18 +154,13 @@ export default function BrandingSection() {
     try {
       const published = await brandingApi.save(data);
       if (
-        ((changes.mascot !== undefined &&
-          published.mascot !== Boolean(changes.mascot)) ||
-          (changes.desktop !== undefined &&
-            published.desktop !== Boolean(changes.desktop)))
+        changes.mascot !== undefined &&
+        published.mascot !== Boolean(changes.mascot)
       ) {
-        const slot = changes.desktop !== undefined ? "desktop" : "mascot";
+        const slot = "mascot";
         setError({
           slot,
-          text:
-            slot === "mascot"
-              ? t("branding.mascotNotSaved")
-              : t("branding.imageNotSaved", { slot: t(`branding.${slot}`) }),
+          text: t("branding.mascotNotSaved"),
         });
         return;
       }
@@ -258,9 +246,6 @@ export default function BrandingSection() {
                   )}
                 </span>
               </button>
-              {slot === "desktop" && (
-                <p className={panel.sectionHint}>{t("branding.desktopHint")}</p>
-              )}
               {value !== undefined && (
                 <div className={styles.actions}>
                   {slot === "mark" && changes.mark && (
@@ -389,16 +374,7 @@ export default function BrandingSection() {
         >
           {t("branding.save")}
         </Button>
-        <Button
-          disabled={dirty || titleTooLong || !!busy}
-          onClick={() =>
-            window.open(desktopWorkflowUrl, "_blank", "noopener,noreferrer")
-          }
-        >
-          {t("branding.buildDesktop")}
-        </Button>
       </div>
-      <p className={panel.sectionHint}>{t("branding.buildDesktopHint")}</p>
     </section>
   );
 }

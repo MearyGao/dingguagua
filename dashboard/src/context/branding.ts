@@ -16,7 +16,6 @@ export const defaultBranding: Branding = {
   use_mark: false,
   light: false,
   dark: false,
-  desktop: false,
 };
 
 let current = defaultBranding;

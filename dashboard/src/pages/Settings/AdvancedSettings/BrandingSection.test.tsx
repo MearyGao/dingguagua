@@ -297,7 +297,7 @@ it("previews and saves a portrait mascot as-is, and clears it independently", as
   const logo = screen.getByAltText("branding.mark");
   const mascot = screen.getByAltText("branding.mascot");
   const initialLogo = logo.getAttribute("src");
-  expect(document.querySelectorAll('input[type="file"]')).toHaveLength(3);
+  expect(document.querySelectorAll('input[type="file"]')).toHaveLength(2);
   pickImage("mascot", 480, 720);
   await waitFor(() =>
     expect(mascot).toHaveAttribute("src", "blob:preview-mascot"),
@@ -327,43 +327,13 @@ it("previews and saves a portrait mascot as-is, and clears it independently", as
   expect(logo).toHaveAttribute("src", initialLogo);
 });
 
-it("saves a separate square desktop installer icon without changing the Logo", async () => {
-  const logoOnly = {
-    ...defaultBranding,
-    mark: true,
-    revision: custom.revision,
-  };
-  const published = { ...logoOnly, desktop: true, revision: "b".repeat(20) };
-  applyBranding(logoOnly);
-  vi.mocked(brandingApi.save).mockResolvedValueOnce(published);
+it("does not show desktop installer icon or build controls in branding settings", () => {
   render(<BrandingSection />);
-  const logo = screen.getByAltText("branding.mark");
-  const desktop = screen.getByAltText("branding.desktop");
-  const originalLogo = logo.getAttribute("src");
-  expect(desktop).toHaveAttribute("src", "/desktop-icon-default.png");
-
-  pickImage("desktop", 1024, 1024);
-  await waitFor(() =>
-    expect(desktop).toHaveAttribute("src", "blob:preview-desktop"),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "branding.save" }));
-  await waitFor(() => expect(desktop.getAttribute("src")).toContain("slot=desktop"));
-  expect(logo.getAttribute("src")).toContain("slot=mark");
-  expect(logo.getAttribute("src")).not.toContain("slot=desktop");
-  expect(originalLogo).toContain("slot=mark");
-  const form = vi.mocked(brandingApi.save).mock.calls[0][0];
-  expect(form.get("desktop")).toBeInstanceOf(File);
-  expect(form.has("mark")).toBe(false);
-
-  const open = vi.spyOn(window, "open").mockReturnValue(null);
-  const build = screen.getByRole("button", { name: "branding.buildDesktop" });
-  expect(build).toBeEnabled();
-  fireEvent.click(build);
-  expect(open).toHaveBeenCalledWith(
-    "https://gitee.com/drtx/dingguagua",
-    "_blank",
-    "noopener,noreferrer",
-  );
+  expect(screen.queryByAltText("branding.desktop")).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "branding.buildDesktop" }),
+  ).toBeNull();
+  expect(document.querySelectorAll('input[type="file"]')).toHaveLength(2);
 });
 
 it("retains the mascot preview when an old backend ignores a mascot upload", async () => {
