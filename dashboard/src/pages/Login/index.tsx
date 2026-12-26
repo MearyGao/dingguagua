@@ -50,17 +50,6 @@ import googleIcon from "../../assets/providers/google.svg";
 import CaptchaField, { type CaptchaFieldHandle } from "./CaptchaField";
 import ForgotPasswordModal from "./ForgotPasswordModal";
 import { type PublicCaptchaConfig } from "./captchaAdapters";
-import {
-  desktopLocalAutoLoginHeld,
-  isLocalDesktopUser,
-  releaseDesktopLocalAutoLogin,
-  renewDesktopSession,
-} from "../../api/desktopSession";
-import { isDesktopShell } from "../../utils/desktopBridge";
-
-// Per page load, not per mount: the point is to stop a renew/refuse cycle from
-// ping-ponging between /login and /chat.
-let desktopAutoLoginTried = false;
 
 type MfaStepMode = "totp" | "recovery" | "passkey";
 
@@ -134,9 +123,6 @@ export default function LoginPage() {
   const [captchaReady, setCaptchaReady] = useState(false);
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [showForgotHelp, setShowForgotHelp] = useState(false);
-  const [showCreateLocal, setShowCreateLocal] = useState(false);
-  const [localAccountExists, setLocalAccountExists] = useState(false);
-  const [localLoading, setLocalLoading] = useState(false);
   const [captcha, setCaptcha] = useState<PublicCaptchaConfig>({
     provider: "slider",
   });
@@ -158,33 +144,6 @@ export default function LoginPage() {
     void applyGuestLocale();
   }, []);
 
-  // Desktop: landing here does not mean a signed-out user. The shell holds a
-  // device credential and the wizard minted a password no human ever types, so
-  // try a refresh before showing a form nobody can fill in. Runs once per page
-  // load, so a server that keeps refusing cannot bounce us in a loop.
-  useEffect(() => {
-    if (desktopAutoLoginTried) return;
-    desktopAutoLoginTried = true;
-    // Logout of the local account sets this so the form stays up for other
-    // accounts. The flag dies with the window; the next launch can enter again.
-    if (desktopLocalAutoLoginHeld()) return;
-    let cancelled = false;
-    void renewDesktopSession().then((issued) => {
-      if (
-        cancelled ||
-        !issued?.access_token ||
-        !isLocalDesktopUser(issued.access_token)
-      ) {
-        return;
-      }
-      setAuthToken(issued.access_token, true);
-      navigate("/chat", { replace: true });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [navigate]);
-
   useEffect(() => {
     let cancelled = false;
     void isConditionalMediationAvailable().then((ok) => {
@@ -205,10 +164,6 @@ export default function LoginPage() {
           clearAuthToken();
           navigate("/setup", { replace: true });
           return;
-        }
-        if (isDesktopShell()) {
-          setShowCreateLocal(true);
-          setLocalAccountExists(status.local_account);
         }
         // Only probe OIDC / captcha after setup is done — otherwise lockdown 503s.
         authApi
@@ -403,26 +358,6 @@ export default function LoginPage() {
       popup?.close();
       message.error(apiErrorMessage(err, t("login.oidcStartFailed"), t));
       setSsoLoadingKind(null);
-    }
-  };
-
-  const handleLocalAccount = async () => {
-    if (!localAccountExists) {
-      navigate("/setup?localAccount=1");
-      return;
-    }
-    setLocalLoading(true);
-    try {
-      releaseDesktopLocalAutoLogin();
-      const issued = await renewDesktopSession();
-      if (!issued?.access_token || !isLocalDesktopUser(issued.access_token)) {
-        message.error(t("login.localSignInFailed"));
-        return;
-      }
-      setAuthToken(issued.access_token, true);
-      navigate("/chat", { replace: true });
-    } finally {
-      setLocalLoading(false);
     }
   };
 
@@ -894,7 +829,7 @@ export default function LoginPage() {
           )
         ) : null}
 
-        {(showCreateLocal || providers.length > 0) && (
+        {providers.length > 0 && (
           <div
             style={{
               width: "100%",
@@ -921,23 +856,6 @@ export default function LoginPage() {
               }}
             />
           </div>
-        )}
-
-        {showCreateLocal && (
-          <Button
-            size="large"
-            block
-            data-testid="login-create-local"
-            loading={localLoading}
-            onClick={() => void handleLocalAccount()}
-            style={{ borderRadius: 10, height: 44, fontWeight: 500 }}
-          >
-            {t(
-              localAccountExists
-                ? "login.signInLocalAccount"
-                : "login.createLocalAccount",
-            )}
-          </Button>
         )}
 
         {providers.length > 0 && (

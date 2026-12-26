@@ -29,6 +29,7 @@ import {
   type UpdateCheckResult,
 } from "../shared/ipc-contract";
 import { PRODUCT_NAME } from "../shared/product-name";
+import { REMOTE_SERVICE_URL } from "../shared/service-endpoint";
 import { createGitHubStar, isStarDashboard } from "./github-star";
 import { resolveAppVersion } from "./app-version";
 import { desktopLog, installDesktopLog } from "./log/desktop-log";
@@ -1157,6 +1158,41 @@ async function boot(): Promise<void> {
   installDesktopLog(octopHome);
   desktopLog().info(`desktop ${appVersion} home=${octopHome}`);
   await installSystemTray();
+  if (process.platform === "darwin" && app.isPackaged) {
+    const iconPath = join(resourcesRoot(), "icon.png");
+    if (existsSync(iconPath)) app.dock?.setIcon(nativeImage.createFromPath(iconPath));
+    const appBundle = dirname(dirname(dirname(process.execPath)));
+    const desktopShortcut = join(app.getPath("desktop"), `${PRODUCT_NAME}.app`);
+    try {
+      let shouldCreateShortcut = true;
+      try {
+        const existing = await fs.lstat(desktopShortcut);
+        if (!existing.isSymbolicLink()) {
+          shouldCreateShortcut = false;
+        } else if ((await fs.readlink(desktopShortcut)) === appBundle) {
+          shouldCreateShortcut = false;
+        } else {
+          await fs.unlink(desktopShortcut);
+        }
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+      }
+      if (shouldCreateShortcut) {
+        await fs.symlink(appBundle, desktopShortcut, "dir");
+        desktopLog().info(`created macOS desktop shortcut ${desktopShortcut}`);
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") {
+        desktopLog().warn(`could not create macOS desktop shortcut: ${String(err)}`);
+      }
+    }
+  }
+  if (app.isPackaged) {
+    registerIpcHandlers();
+    desktopLog().info(`opening remote service ${REMOTE_SERVICE_URL}`);
+    continueInEarlyWindow(early, REMOTE_SERVICE_URL);
+    return;
+  }
   // The backend marks computer use turns under <home>/run; show the takeover overlay.
   startComputerUseOverlay(octopHome, PRODUCT_NAME);
 

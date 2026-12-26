@@ -29,8 +29,8 @@ export default {
   artifactName,
   appId: "com.tencent.octop",
   productName,
-  // extraResources places the portable tree outside asar. The shell reads
-  // Dashboard from portable/packages/octop/dashboard, so it is not copied again.
+  // Packaged 鼎呱呱 clients load the remote Dashboard and do not bundle a
+  // Python runtime or local service.
   asar: true,
   // Bare "en" also keeps en-* region packs. zh_CN does not keep zh_TW.
   // zh-Hans InfoPlist.strings are written in afterPack, after this filter.
@@ -38,7 +38,6 @@ export default {
   extraResources: [
     { from: "resources/icon.ico", to: "icon.ico" },
     { from: "resources/icon.png", to: "icon.png" },
-    { from: "resources/portable", to: "portable" },
     // deb postinst sources this after files are unpacked. postrm inlines a copy
     // because dpkg deletes the install tree first.
     { from: "build/linux-desktop-shortcut.sh", to: "linux-desktop-shortcut.sh" },
@@ -91,8 +90,7 @@ export default {
     // The finish page creates the desktop shortcut after the user confirms.
     // Silent installs still create it unless --no-desktop-shortcut is passed.
     createDesktopShortcut: false,
-    // Expands resources/portable/Octop-portable-*.zip into resources/sidecar
-    // with tar.exe. The 40k-file tree is not packed as individual NSIS files.
+    // Keeps the Windows finish-page desktop shortcut behavior.
     include: "build/installer.nsh",
   },
   linux: {

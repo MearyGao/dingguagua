@@ -10,8 +10,8 @@ run-name: 鼎呱呱桌面安装包
 # 镜像固定到 ubuntu-24.04 而不是 ubuntu-latest：`latest` 已经公告要迁到
 # 26.04，发版机器的底层镜像不该由 GitHub 的时间表决定。
 #
-# action 一律挑 `runs.using: node24` 的主版本（setup-uv@v7、
-# pnpm/action-setup@v6、action-gh-release@v3）。跑在 node20 上的版本会在
+# action 一律挑较新的 Node 运行时版本（pnpm/action-setup@v6、
+# action-gh-release@v3）。跑在 node20 上的版本会在
 # 每次运行里刷 "Node.js 20 is deprecated" 而不报错，属于会一直烂在那里的
 # 警告——升级时以 action.yml 里的 `runs.using` 为准，别看版本号大小猜。
 
@@ -54,43 +54,12 @@ permissions:
 # in-flight desktop package build.
 concurrency:
   group: >-
-    green-portable-${{
+    dingguagua-desktop-${{
       github.event.inputs.attach_from_run != '' && 'attach' || 'build'
     }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.attach_from_run == '' }}
 
-env:
-  # Prefer GitHub upstream on Actions runners (npmmirror is for CN local builds).
-  PBS_BASE_URL: https://github.com/astral-sh/python-build-standalone/releases/download/20251209
-  PBS_TAG: "20251209"
-  PBS_PY: "3.12.12"
-
 jobs:
-  frontend:
-    name: Build dashboard
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.attach_from_run == ''
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          # Dashboard stays on Node 20 (same as deploy/docker/Dockerfile + release.yml).
-          # Node 24 is a desktop/electron-only pin and nothing here builds it.
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: dashboard/package-lock.json
-
-      - name: Build frontend → src/octop/dashboard
-        run: make build-frontend
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: dashboard-dist
-          path: src/octop/dashboard/
-          if-no-files-found: error
-          retention-days: 7
-
   # Job-level `if` cannot read `matrix.*` (GitHub 422). Filter here so only
   # selected runners start — Windows x64 and Apple silicon Mac only.
   select-platforms:
@@ -137,13 +106,11 @@ jobs:
 
   package:
     name: "${{ matrix.plat }}"
-    needs: [frontend, select-platforms]
+    needs: [select-platforms]
     runs-on: ${{ matrix.os }}
     # Matrix runners are native for each plat; pin host detection so x64 Git Bash
     # on windows-11-arm does not mis-classify the job as windows-amd64 cross-build.
     # Installers are unsigned and not notarized.
-    env:
-      GREEN_HOST_PLAT: ${{ matrix.plat }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.select-platforms.outputs.matrix) }}
@@ -167,120 +134,6 @@ jobs:
           fi
           echo "OCTOP_VERSION=${VER}" >> "$GITHUB_ENV"
           echo "version=${VER}"
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: dashboard-dist
-          path: src/octop/dashboard
-
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          python-version: "3.12"
-
-      # GitHub Cache outages must not fail the build — PBS download is cheap enough.
-      - name: Cache python-build-standalone downloads
-        continue-on-error: true
-        uses: actions/cache@v5
-        with:
-          path: green/.cache
-          key: pbs-${{ env.PBS_TAG }}-${{ env.PBS_PY }}-${{ matrix.plat }}
-
-      - name: Bootstrap portable CPython
-        env:
-          GREEN_HOST_PLAT: ${{ matrix.plat }}
-        run: bash desktop/portable/bootstrap-runtime.sh "${{ matrix.plat }}"
-
-      - name: Assemble green zip
-        env:
-          GREEN_HOST_PLAT: ${{ matrix.plat }}
-        run: |
-          set -euo pipefail
-          echo "GREEN_HOST_PLAT=${GREEN_HOST_PLAT} RUNNER_ARCH=${RUNNER_ARCH:-} uname=$(uname -ms)"
-          bash desktop/portable/package.sh "${{ matrix.plat }}"
-
-      - name: Smoke import (native host only)
-        run: |
-          set -euo pipefail
-          staging="desktop/portable/release/Octop-${{ matrix.plat }}"
-          if [[ -x "${staging}/runtime/bin/python3" ]]; then
-            py="${staging}/runtime/bin/python3"
-          elif [[ -f "${staging}/runtime/python.exe" ]]; then
-            py="${staging}/runtime/python.exe"
-          else
-            echo "python missing under ${staging}/runtime" >&2
-            exit 1
-          fi
-          req_file="desktop/portable/requirements-${{ matrix.plat }}.txt"
-          if [[ ! -f "$req_file" ]]; then
-            echo "frozen requirements missing: ${req_file}" >&2
-            exit 1
-          fi
-          verify_args=(
-            --packages "${staging}/packages"
-            --requirements "$req_file"
-          )
-          override_file="desktop/portable/overrides-${{ matrix.plat }}.txt"
-          if [[ -f "$override_file" ]]; then
-            verify_args+=(--overrides "$override_file")
-          fi
-          PYTHONNOUSERSITE=1 \
-            "$py" desktop/portable/verify_imports.py \
-              "${verify_args[@]}"
-          # macOS: fail if any native extension linked Homebrew/MacPorts paths.
-          if [[ "${{ matrix.plat }}" == darwin-* ]]; then
-            REPO_ROOT="$PWD" # shellcheck source=desktop/portable/_common.sh
-            source desktop/portable/_common.sh
-            verify_no_homebrew_dylibs "${staging}/packages" "${{ matrix.plat }}"
-          fi
-
-      - name: Stage Electron runtime
-        run: |
-          set -euo pipefail
-          plat="${{ matrix.plat }}"
-          zip="desktop/portable/release/Octop-portable-${plat}-${OCTOP_VERSION}.zip"
-          rm -rf desktop/src/resources/portable
-          mkdir -p desktop/src/resources/portable
-          # The shell serves packages/octop/dashboard from this tree. There is
-          # no second copy under resources/dashboard.
-          test -f "desktop/portable/release/Octop-${plat}/packages/octop/dashboard/index.html"
-          # Windows keeps one zip; NSIS extracts it with tar.exe. Packing the
-          # ~40k files into NSIS is slower. macOS (DMG) and Linux (deb/rpm)
-          # copy the tree package.sh already assembled. No zip in those apps.
-          if [[ "$plat" == windows-* ]]; then
-            cp "$zip" desktop/src/resources/portable/
-          else
-            inner="desktop/portable/release/Octop-${plat}"
-            if [[ ! -f "$inner/launch.py" ]]; then
-              echo "expanded portable tree has no launch.py under ${inner}" >&2
-              exit 1
-            fi
-            shopt -s dotglob
-            cp -a "$inner"/. desktop/src/resources/portable/
-            shopt -u dotglob
-            test -x desktop/src/resources/portable/runtime/bin/python3
-            test -x desktop/src/resources/portable/tools/bin/open-computer-use
-            test ! -e desktop/src/resources/portable/*.zip
-          fi
-          if [[ "$plat" == windows-* ]]; then py=python; else py=python3; fi
-          "$py" - "$zip" "$OCTOP_VERSION" <<'PY'
-          import hashlib
-          import json
-          import pathlib
-          import sys
-          import zipfile
-
-          path = pathlib.Path(sys.argv[1])
-          if not zipfile.is_zipfile(path):
-              raise SystemExit(f"not a portable zip: {path}")
-          manifest = {"version": sys.argv[2], "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-          dest = pathlib.Path("desktop/src/resources/portable/portable-version.json")
-          dest.write_text(json.dumps(manifest) + "\n", encoding="utf-8")
-          print(f"Bundled {path.name} with SHA-256 {manifest['sha256']}")
-          PY
-          if [[ "$plat" != windows-* ]]; then
-            test -f desktop/src/resources/portable/packages/octop/dashboard/index.html
-          fi
 
       - uses: actions/setup-node@v5
         with:
