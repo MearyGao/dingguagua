@@ -1,41 +1,16 @@
-/*
- * Splash: the first frame of the app, on screen until the sidecar reports
- * healthy. Mirrors the Dashboard boot screen (horizontal lockup above the
- * shared arc and status line) so the swap from shell to Dashboard reads as
- * one continuous startup.
- *
- * A cold start can hold this page for ten seconds or more. The arc is the
- * Dashboard's OctopSpinner: a faint track and a short brand sweep, empty in
- * the middle. It is inlined here because this page paints before the
- * Dashboard bundle exists.
- */
+/* 鼎呱呱桌面端启动页。保持深色、居中和低干扰，让连接过程清晰可见。 */
 .splash {
   height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* Not quite centred: a stack balanced on the exact midline reads as sitting
-     low once the eye includes the version stamp at the bottom. */
   justify-content: center;
-  padding: 32px 24px 56px;
+  padding: 32px 24px 48px;
   background:
-    radial-gradient(
-      720px 380px at 50% -8%,
-      rgba(232, 93, 117, 0.11),
-      transparent 68%
-    ),
-    var(--page);
+    radial-gradient(620px 360px at 50% 38%, rgba(43, 125, 101, 0.16), transparent 70%),
+    #0e1012;
+  color: #eef4f1;
   user-select: none;
-
-  :global(html[data-theme="dark"]) & {
-    background:
-      radial-gradient(
-        720px 380px at 50% -8%,
-        rgba(240, 139, 154, 0.1),
-        transparent 68%
-      ),
-      var(--page);
-  }
 }
 
 .stack {
@@ -45,46 +20,44 @@
   animation: splash-in 420ms ease-out both;
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
 .logo {
   display: block;
+  width: 72px;
   height: 72px;
-  width: auto;
-  max-width: min(260px, 75vw);
+  border-radius: 18px;
   object-fit: contain;
 }
 
-.logoDark {
-  display: none;
-}
-
-:global(html[data-theme="dark"]) {
-  .logoLight {
-    display: none;
-  }
-
-  .logoDark {
-    display: block;
-  }
+.wordmark {
+  color: #f2f6f4;
+  font-size: 42px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
 }
 
 .status {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 24px 0 0;
-  font-size: 16px;
+  margin: 42px 0 0;
+  color: #e1ebe7;
+  font-size: 18px;
   font-weight: 500;
   line-height: 1;
-  letter-spacing: 0.01em;
-  color: var(--text-secondary);
 }
 
-/* Same arc as dashboard OctopSpinner, sized to the status line, not the lockup. */
 .spinner {
   position: relative;
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   flex: none;
 }
 
@@ -92,7 +65,7 @@
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  border: 2px solid color-mix(in srgb, var(--brand) 14%, transparent);
+  border: 3px solid rgba(95, 132, 124, 0.32);
   border-radius: 50%;
 }
 
@@ -104,30 +77,37 @@
     from 0deg,
     transparent 0%,
     transparent 55%,
-    color-mix(in srgb, var(--brand) 40%, transparent) 80%,
-    var(--brand) 100%
+    rgba(92, 214, 170, 0.7) 82%,
+    #5cd6aa 100%
   );
   -webkit-mask: radial-gradient(
     farthest-side,
-    transparent calc(100% - 2px),
-    #000 calc(100% - 2px + 0.5px)
+    transparent calc(100% - 3px),
+    #000 calc(100% - 3px + 0.5px)
   );
   mask: radial-gradient(
     farthest-side,
-    transparent calc(100% - 2px),
-    #000 calc(100% - 2px + 0.5px)
+    transparent calc(100% - 3px),
+    #000 calc(100% - 3px + 0.5px)
   );
   animation: splash-spin 0.9s linear infinite;
 }
 
-.version {
-  position: absolute;
-  inset-block-end: 18px;
-  margin: 0;
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
+.endpoint {
+  margin: 24px 0 0;
+  color: #879a96;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+.hint {
+  margin: 26px 0 0;
+  padding-top: 14px;
+  min-width: 320px;
+  border-top: 1px solid rgba(103, 139, 130, 0.2);
+  color: #5f7470;
+  font-size: 12px;
+  text-align: center;
 }
 
 @keyframes splash-spin {

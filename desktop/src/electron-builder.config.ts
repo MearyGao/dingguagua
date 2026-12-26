@@ -48,7 +48,8 @@ export default {
   mac: {
     target: ["dmg", "zip"],
     category: "public.app-category.productivity",
-    // A full-bleed tile draws about 24% larger than other Dock and Launchpad icons.
+    // Keep transparent padding around the artwork so Finder, Dock, and Launchpad
+    // render it at the same visual size as neighboring macOS applications.
     icon: "resources/icon.icns",
     // Releases are unsigned and not notarized. identity: null is required:
     // electron-builder otherwise takes the empty-password signing path and
@@ -66,7 +67,7 @@ export default {
       join(context.appOutDir, `${productName}.app`, "Contents", "Resources"),
     );
   },
-  // develop's drag-to-Applications art (resources/dmg-background.jpeg).
+  // 鼎呱呱 drag-to-Applications art (resources/dmg-background.png).
   // The 600×400 PNG sets the window size; the @2x sibling becomes the HiDPI TIFF.
   // Coordinates are icon centers, on the chevron.
   dmg: {

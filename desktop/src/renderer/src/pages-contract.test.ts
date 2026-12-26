@@ -29,11 +29,13 @@ test("error.tsx 读取与 shell-error 一致的查询参数并保留退化复制
   assert.match(source, /typeof window\.octopShell\?\.restart === "function"/);
 });
 
-test("splash.tsx 使用无障碍状态区域并在有 version 参数时展示版本号", () => {
+test("splash.tsx 使用无障碍状态区域并展示鼎呱呱服务地址", () => {
   const source = readFileSync(new URL("./splash.tsx", import.meta.url), "utf8");
   assert.match(source, /role="status"/);
   assert.match(source, /aria-live="polite"/);
-  assert.match(source, /new URLSearchParams\(window\.location\.search\)\.get\("version"\)/);
+  assert.match(source, /鼎呱呱/);
+  assert.match(source, /113\.128\.184\.82:31236/);
+  assert.doesNotMatch(source, /styles\.version/);
 });
 
 test("mount.tsx 在缺少 #root 容器时显式抛错", () => {

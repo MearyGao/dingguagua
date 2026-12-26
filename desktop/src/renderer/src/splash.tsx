@@ -1,11 +1,8 @@
-import logoDarkUrl from "./assets/logo_horizontal_dark.png";
-import logoWhiteUrl from "./assets/logo_horizontal_white.png";
+import dingguaguaMarkUrl from "./assets/dingguagua-mark.png";
 import { LinuxWindowControls } from "./linux-window-controls";
 import { mount } from "./mount";
 import "./base.less";
 import styles from "./splash.module.less";
-
-const startupLogo = new URLSearchParams(window.location.search).get("logo");
 
 /**
  * Splash of the Early Window (§4). It owns no state: the main process loads the
@@ -13,40 +10,38 @@ const startupLogo = new URLSearchParams(window.location.search).get("logo");
  * page with the failure Result.
  *
  * The sidecar can take ten seconds or more on a cold start, so the page has to
- * read as "working", not as "stuck on a blank screen": the horizontal lockup
- * above the shared arc and one line saying what is being waited on, plus the
- * build number at the bottom for support.
+ * read as "working", not as "stuck on a blank screen": the 鼎呱呱 lockup,
+ * connection state, and configured service address stay visible while the
+ * sidecar becomes healthy.
  *
  * 顶部 58px 的拖动热区由 base.less 提供，正文区域不参与窗口拖动。
  */
 function Splash() {
-  const version = new URLSearchParams(window.location.search).get("version");
+  const startupLogo = new URLSearchParams(window.location.search).get("logo");
 
   return (
     <main className={styles.splash} role="status" aria-live="polite">
       <LinuxWindowControls />
       <div className={styles.stack}>
-        <img
-          className={`${styles.logo} ${styles.logoLight}`}
-          src={startupLogo || logoDarkUrl}
-          alt="鼎呱呱"
-          height={72}
-        />
-        <img
-          className={`${styles.logo} ${styles.logoDark}`}
-          src={startupLogo || logoWhiteUrl}
-          alt="鼎呱呱"
-          height={72}
-        />
+        <div className={styles.brand}>
+          <img
+            className={styles.logo}
+            src={startupLogo || dingguaguaMarkUrl}
+            alt=""
+            height={72}
+          />
+          <span className={styles.wordmark}>鼎呱呱</span>
+        </div>
         <p className={styles.status}>
           <span className={styles.spinner} aria-hidden="true">
             <span className={styles.track} />
             <span className={styles.ring} />
           </span>
-          正在启动服务…
+          正在连接鼎呱呱服务…
         </p>
+        <p className={styles.endpoint}>服务地址&nbsp;&nbsp;http://113.128.184.82:31236</p>
+        <p className={styles.hint}>连接成功后将自动进入登录页</p>
       </div>
-      {version ? <p className={styles.version}>{version}</p> : null}
     </main>
   );
 }
