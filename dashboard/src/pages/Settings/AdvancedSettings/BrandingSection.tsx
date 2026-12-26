@@ -22,7 +22,7 @@ import styles from "./BrandingSection.module.less";
 const slots = ["mark", "mascot", "desktop"] as const;
 const maxTitleLength = 64;
 const desktopWorkflowUrl =
-  "https://gitee.com/drtx/dingguagua/ci";
+  "https://gitee.com/drtx/dingguagua";
 type ImageSlot = (typeof slots)[number];
 type Changes = {
   mark?: LogoDraft | null;

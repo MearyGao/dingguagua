@@ -360,7 +360,7 @@ it("saves a separate square desktop installer icon without changing the Logo", a
   expect(build).toBeEnabled();
   fireEvent.click(build);
   expect(open).toHaveBeenCalledWith(
-    "https://gitee.com/drtx/dingguagua/ci",
+    "https://gitee.com/drtx/dingguagua",
     "_blank",
     "noopener,noreferrer",
   );
