@@ -20,7 +20,7 @@ if (!/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(electronVersion)) {
   throw new Error(`Unsupported Octop release version: ${productVersion}`);
 }
 const artifactName = process.env.OCTOP_PLATFORM
-  ? `dingguagua-desktop-${process.env.OCTOP_PLATFORM}-${productVersion}.\${ext}`
+  ? `dingguagua-desktop-${process.env.OCTOP_PLATFORM}.\${ext}`
   : `dingguagua-desktop-\${os}-\${arch}-\${version}.\${ext}`;
 const productName = PRODUCT_NAME;
 

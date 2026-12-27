@@ -182,7 +182,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: startsWith(matrix.plat, 'darwin-')
         with:
-          path: desktop/src/release/dingguagua-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}.dmg
+          path: desktop/src/release/dingguagua-desktop-${{ matrix.plat }}.dmg
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -190,7 +190,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: startsWith(matrix.plat, 'windows-')
         with:
-          path: desktop/src/release/dingguagua-desktop-${{ matrix.plat }}-${{ env.OCTOP_VERSION }}.exe
+          path: desktop/src/release/dingguagua-desktop-${{ matrix.plat }}.exe
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -292,8 +292,8 @@ jobs:
           root = Path("release-assets")
           files = {path.name: path for path in root.iterdir() if path.is_file()}
           matches = {
-              "windows-amd64": next((name for name in files if name.startswith("dingguagua-desktop-windows-amd64-") and name.endswith(".exe")), None),
-              "darwin-arm64": next((name for name in files if name.startswith("dingguagua-desktop-darwin-arm64-") and name.endswith(".dmg")), None),
+              "windows-amd64": "dingguagua-desktop-windows-amd64.exe" if "dingguagua-desktop-windows-amd64.exe" in files else None,
+              "darwin-arm64": "dingguagua-desktop-darwin-arm64.dmg" if "dingguagua-desktop-darwin-arm64.dmg" in files else None,
               "server": next((name for name in files if name.startswith("octop-") and name.endswith(".whl")), None),
           }
           if any(value is None for value in matches.values()) or len(files) != 3:
