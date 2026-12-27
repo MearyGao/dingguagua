@@ -69,9 +69,7 @@ it("uses the default agent mascot for general assistant portraits", () => {
   const [assistant, custom] = container.querySelectorAll("img");
   expect(assistant).toHaveAttribute("src", "/dingguagua-mascot.png");
   for (const revision of ["a".repeat(20), "b".repeat(20)]) {
-    act(() =>
-      applyBranding({ ...defaultBranding, mascot: true, revision }),
-    );
+    act(() => applyBranding({ ...defaultBranding, mascot: true, revision }));
     expect(assistant).toHaveAttribute(
       "src",
       "/api/branding/image?slot=mascot&v=" + revision,

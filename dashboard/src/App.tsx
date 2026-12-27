@@ -37,6 +37,7 @@ import "./styles/spin-override.css";
 
 const MainLayout = lazy(() => import("./layouts/MainLayout"));
 const LoginPage = lazy(() => import("./pages/Login"));
+const LandingPage = lazy(() => import("./pages/Landing"));
 const OidcComplete = lazy(() => import("./pages/Login/OidcComplete"));
 const SetupPage = lazy(() => import("./pages/Setup"));
 const InvitePage = lazy(() => import("./pages/Invite"));
@@ -248,6 +249,8 @@ function ThemedApp() {
           <WindowsAppMenu />
           <Suspense fallback={<BrandLoading viewport />}>
             <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/landing" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/login/oidc/complete" element={<OidcComplete />} />
               <Route path="/setup" element={<SetupPage />} />

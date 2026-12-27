@@ -28,7 +28,7 @@ shift 2>/dev/null || true
 # BuildKit 启用 Dockerfile 缓存挂载，加速 npm / pip / apt 下载
 export DOCKER_BUILDKIT=1
 
-BUILD_ARGS=()
+BUILD_ARGS=(-t "$IMAGE_TAG" -f "$REPO_ROOT/deploy/docker/Dockerfile")
 if [ -n "${PIP_INDEX_URL:-}" ]; then
     BUILD_ARGS+=(--build-arg "PIP_INDEX_URL=${PIP_INDEX_URL}")
 fi
@@ -52,8 +52,6 @@ echo "╚═══════════════════════�
 echo ""
 
 docker build \
-    -t "$IMAGE_TAG" \
-    -f "${REPO_ROOT}/deploy/docker/Dockerfile" \
     "${BUILD_ARGS[@]}" \
     "$@" \
     "$REPO_ROOT"
