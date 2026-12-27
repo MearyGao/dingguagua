@@ -7,7 +7,7 @@ import click
 from octop.cli.support.db import resolve_cli_locale
 from octop.infra.desktop import desktop_shell_enabled
 from octop.infra.setup.self_update import (
-    fetch_pypi_info,
+    fetch_release_info,
     get_editable_path,
     get_local_version,
     is_newer,
@@ -34,11 +34,11 @@ def update(check: bool, yes: bool, verbose: bool, allow_prerelease: bool) -> Non
         click.echo("updates are managed by the desktop shell", err=True)
         raise SystemExit(1)
     current = get_local_version()
-    info = fetch_pypi_info()
+    info = fetch_release_info()
     click.echo(f"installed: {current}")
     if info is None:
         click.echo(
-            "could not reach PyPI — check your network or proxy settings and retry",
+            "could not reach GitHub Releases — check your network or proxy settings and retry",
             err=True,
         )
         raise SystemExit(1)

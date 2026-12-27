@@ -66,7 +66,7 @@ import { isApiPath, sanitizeForwardHeaders, toBackendUrl } from "./protocol/stre
 import { WsRelay } from "./protocol/ws-relay";
 import {
   channelHeadTag,
-  manifestFromDownloadsResponse,
+  manifestFromGitHubReleases,
   platformAssetKey,
   selectRelease,
   type DownloadManifest,
@@ -116,7 +116,7 @@ import {
   windowBackground,
 } from "./windows/chrome";
 
-const UPDATE_ENDPOINT = "https://octop.cloud/api/downloads";
+const UPDATE_ENDPOINT = "https://api.github.com/repos/MearyGao/dingguagua/releases?per_page=100";
 // Packaged renderer origin. Local dev replaces this with the Vite origin before
 // the relay starts, and the relay accepts upgrades only from that origin (§5.2).
 const WINDOW_ORIGIN = "octop://app";
@@ -422,10 +422,19 @@ function registerProtocol(staticRootDir: string, octopHome: string): void {
 
 async function fetchUpdateManifest(): Promise<{ manifest: DownloadManifest; stableOnly: boolean }> {
   const settings = settingsStore.load();
-  const res = await net.fetch(UPDATE_ENDPOINT, { cache: "no-store" });
-  if (!res.ok) throw new Error(`downloads endpoint returned ${res.status}`);
+  const res = await net.fetch(UPDATE_ENDPOINT, {
+    cache: "no-store",
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "dingguagua-desktop-updater" },
+  });
+  if (!res.ok) throw new Error(`GitHub Releases endpoint returned ${res.status}`);
   return {
-    manifest: manifestFromDownloadsResponse(await res.json()),
+    manifest: await manifestFromGitHubReleases(await res.json(), async (url) => {
+      const manifestResponse = await net.fetch(url, { cache: "no-store" });
+      if (!manifestResponse.ok) {
+        throw new Error(`GitHub release manifest returned ${manifestResponse.status}`);
+      }
+      return manifestResponse.json();
+    }),
     stableOnly: settings.stableOnly,
   };
 }
@@ -532,6 +541,7 @@ async function runShellUpdate(
       download: async (plan) => {
         const dest = join(dir, plan.filename);
         await downloadToFile(plan.url, dest, net.fetch, {
+          sha256: plan.sha256,
           onProgress: (received, total) => {
             if (total <= 0) return;
             win?.setProgressBar(received / total);
@@ -544,7 +554,7 @@ async function runShellUpdate(
         return dest;
       },
       // §6.1 assets carry no digest; the URL is already pinned to https on
-      // download.octop.cloud by isValidAssetUrl() before it reaches this point.
+      // the Dingguagua GitHub Release by isValidAssetUrl() before it reaches this point.
       verify: async () => true,
       stopSidecar: async () => {
         // §6.3 step 1 — refuse new API admissions, then ask Python to exit.

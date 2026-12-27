@@ -69,7 +69,7 @@ async def test_update_status_reprobes_after_cache_ttl(
 async def test_cached_status_reports_live_installed_version(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """After an in-place upgrade the PyPI cache may still say 1.0.2.
+    """After an in-place upgrade the release cache may still say 1.0.2.
 
     The status payload must report the package that is actually installed, or
     the dashboard keeps offering 1.0.3b12 while upgrade validation rejects it
@@ -466,8 +466,8 @@ def _settings_server(stable_only: bool | None = None) -> Any:
 
 
 def test_build_status_success_reports_source(monkeypatch: pytest.MonkeyPatch) -> None:
-    info = self_update.PyPIInfo(version="1.2.3", description="desc", source="mirrors.aliyun.com")
-    monkeypatch.setattr(update_router, "fetch_pypi_info", lambda: info)
+    info = self_update.ReleaseInfo(version="1.2.3", description="desc", source="mirrors.aliyun.com")
+    monkeypatch.setattr(update_router, "fetch_release_info", lambda: info)
 
     payload = update_router._build_status()
 
@@ -481,38 +481,40 @@ def test_build_status_failure_via_check_keeps_error_code(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     payload = update_router._build_status(
-        latest=None, error="could not reach PyPI", error_code="pypi_unreachable"
+        latest=None,
+        error="could not reach GitHub Releases",
+        error_code="release_source_unreachable",
     )
 
     assert payload["latest_version"] is None
-    assert payload["error"] == "could not reach PyPI"
-    assert payload["error_code"] == "pypi_unreachable"
+    assert payload["error"] == "could not reach GitHub Releases"
+    assert payload["error_code"] == "release_source_unreachable"
 
 
 @pytest.mark.asyncio
-async def test_check_endpoint_reports_error_code_when_pypi_unreachable(
+async def test_check_endpoint_reports_error_code_when_release_source_unreachable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(update_router, "fetch_pypi_info", lambda: None)
+    monkeypatch.setattr(update_router, "fetch_release_info", lambda: None)
 
     result = await update_router.check_for_updates(_=None, server=_settings_server())
 
     assert result["latest_version"] is None
-    assert result["error"] == "could not reach PyPI"
-    assert result["error_code"] == "pypi_unreachable"
+    assert result["error"] == "could not reach GitHub Releases"
+    assert result["error_code"] == "release_source_unreachable"
 
 
 @pytest.mark.asyncio
 async def test_check_endpoint_success_passes_source(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    info = self_update.PyPIInfo(version="1.2.3", source="pypi.org")
-    monkeypatch.setattr(update_router, "fetch_pypi_info", lambda: info)
+    info = self_update.ReleaseInfo(version="1.2.3", source="github.com/MearyGao/dingguagua")
+    monkeypatch.setattr(update_router, "fetch_release_info", lambda: info)
 
     result = await update_router.check_for_updates(_=None, server=_settings_server())
 
     assert result["latest_version"] == "1.2.3"
-    assert result["source"] == "pypi.org"
+    assert result["source"] == "github.com/MearyGao/dingguagua"
     assert result["error"] is None
     assert result["stable_only"] is True
     assert result["latest_is_prerelease"] is False
@@ -522,8 +524,10 @@ async def test_check_endpoint_success_passes_source(
 async def test_status_stable_only_ignores_prerelease(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    info = self_update.PyPIInfo(version="0.9.34b1", latest_stable="0.9.33", source="pypi.org")
-    monkeypatch.setattr(update_router, "fetch_pypi_info", lambda: info)
+    info = self_update.ReleaseInfo(
+        version="0.9.34b1", latest_stable="0.9.33", source="github.com/MearyGao/dingguagua"
+    )
+    monkeypatch.setattr(update_router, "fetch_release_info", lambda: info)
     monkeypatch.setattr(update_router, "get_local_version", lambda: "0.9.32")
 
     auto = await update_router.update_status(_=None, server=_settings_server(True))
@@ -542,13 +546,13 @@ async def test_status_stable_only_ignores_prerelease(
 async def test_status_includes_prerelease_when_stable_only_off(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    info = self_update.PyPIInfo(
+    info = self_update.ReleaseInfo(
         version="0.9.34b1",
         latest_stable="0.9.33",
-        source="pypi.org",
+        source="github.com/MearyGao/dingguagua",
         description="## [0.9.34b1] - 2026-09-01\n\n- beta notes\n\n## [0.9.33]\n- old\n",
     )
-    monkeypatch.setattr(update_router, "fetch_pypi_info", lambda: info)
+    monkeypatch.setattr(update_router, "fetch_release_info", lambda: info)
     monkeypatch.setattr(update_router, "get_local_version", lambda: "0.9.33")
 
     auto = await update_router.update_status(_=None, server=_settings_server(False))
@@ -563,8 +567,10 @@ async def test_status_includes_prerelease_when_stable_only_off(
 async def test_patch_settings_remaps_cached_status(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    info = self_update.PyPIInfo(version="0.9.34b1", latest_stable="0.9.33", source="pypi.org")
-    monkeypatch.setattr(update_router, "fetch_pypi_info", lambda: info)
+    info = self_update.ReleaseInfo(
+        version="0.9.34b1", latest_stable="0.9.33", source="github.com/MearyGao/dingguagua"
+    )
+    monkeypatch.setattr(update_router, "fetch_release_info", lambda: info)
     monkeypatch.setattr(update_router, "get_local_version", lambda: "0.9.33")
     server = _settings_server(True)
 
@@ -584,8 +590,10 @@ async def test_patch_settings_remaps_cached_status(
 async def test_trigger_upgrade_pins_stable_when_prerelease_exists(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    info = self_update.PyPIInfo(version="0.9.34b1", latest_stable="0.9.33", source="pypi.org")
-    monkeypatch.setattr(update_router, "fetch_pypi_info", lambda: info)
+    info = self_update.ReleaseInfo(
+        version="0.9.34b1", latest_stable="0.9.33", source="github.com/MearyGao/dingguagua"
+    )
+    monkeypatch.setattr(update_router, "fetch_release_info", lambda: info)
     monkeypatch.setattr(update_router, "get_editable_path", lambda: None)
     monkeypatch.setattr(update_router, "get_local_version", lambda: "0.9.32")
 
@@ -623,8 +631,10 @@ async def test_trigger_upgrade_pins_stable_when_prerelease_exists(
 async def test_trigger_upgrade_defaults_to_channel_latest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    info = self_update.PyPIInfo(version="0.9.34b1", latest_stable="0.9.33", source="pypi.org")
-    monkeypatch.setattr(update_router, "fetch_pypi_info", lambda: info)
+    info = self_update.ReleaseInfo(
+        version="0.9.34b1", latest_stable="0.9.33", source="github.com/MearyGao/dingguagua"
+    )
+    monkeypatch.setattr(update_router, "fetch_release_info", lambda: info)
     monkeypatch.setattr(update_router, "get_editable_path", lambda: None)
     monkeypatch.setattr(update_router, "get_local_version", lambda: "0.9.32")
 
@@ -662,7 +672,7 @@ async def test_trigger_upgrade_rejects_non_newer_target_without_starting_task(
     monkeypatch: pytest.MonkeyPatch, requested: str
 ) -> None:
     monkeypatch.setattr(update_router, "get_editable_path", lambda: None)
-    monkeypatch.setattr(update_router, "fetch_pypi_info", lambda: None)
+    monkeypatch.setattr(update_router, "fetch_release_info", lambda: None)
     monkeypatch.setattr(update_router, "get_local_version", lambda: "1.0.2b4")
 
     async def unexpected_task() -> None:

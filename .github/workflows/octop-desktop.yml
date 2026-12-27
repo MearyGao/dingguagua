@@ -3,7 +3,7 @@ run-name: 鼎呱呱桌面安装包
 
 # 正式发版：Auto Tag 在打 v* 后与 Release / Docker Publish 一并 dispatch。
 # 仅构建 Windows x64 与 Apple 芯片 Mac，Release 只附加 .exe 和 .dmg，
-# 再上传到 COS octop/release/<version>/。
+# 同版服务端 wheel 与校验清单也发布到 GitHub Release，作为统一更新源。
 # 手工补包：workflow_dispatch + release_tag（不必跑在 v* ref 上）。
 # attach_from_run 只挂已有 artifact、不重打。
 #
@@ -195,9 +195,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  server-package:
+    name: Server wheel
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build server wheel
+        run: |
+          python -m pip install --disable-pip-version-check build
+          python -m build --wheel
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dingguagua-server-wheel
+          path: dist/*.whl
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
   release:
     name: Attach packages to GitHub Release
-    needs: package
+    needs: [package, server-package]
     outputs:
       tag: ${{ steps.rel.outputs.tag }}
     # always(): still run when package was skipped (attach_from_run rebuild skip).
@@ -205,6 +225,7 @@ jobs:
       always() &&
       !cancelled() &&
       (needs.package.result == 'success' || needs.package.result == 'skipped') &&
+      needs.server-package.result == 'success' &&
       (
         (github.event_name == 'workflow_dispatch' &&
          github.event.inputs.attach_from_run != '') ||
@@ -247,15 +268,58 @@ jobs:
           run-id: ${{ github.event.inputs.attach_from_run || github.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Keep Windows and macOS installers
+      - uses: actions/download-artifact@v8
+        with:
+          name: dingguagua-server-wheel
+          path: downloaded-assets
+
+      - name: Build unified release manifest
         run: |
           set -euo pipefail
           mkdir -p release-assets
-          find downloaded-assets -maxdepth 1 -type f \
-            \( -name 'dingguagua-desktop-windows-amd64-*.exe' \
-               -o -name 'dingguagua-desktop-darwin-arm64-*.dmg' \) \
-            -exec cp {} release-assets/ \;
-          test "$(find release-assets -maxdepth 1 -type f | wc -l | tr -d ' ')" = 2
+          cp downloaded-assets/* release-assets/
+          export RELEASE_TAG='${{ steps.rel.outputs.tag }}'
+          python3 <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          tag = os.environ["RELEASE_TAG"]
+          version = tag.removeprefix("v")
+          root = Path("release-assets")
+          files = {path.name: path for path in root.iterdir() if path.is_file()}
+          matches = {
+              "windows-amd64": next((name for name in files if name.startswith("dingguagua-desktop-windows-amd64-") and name.endswith(".exe")), None),
+              "darwin-arm64": next((name for name in files if name.startswith("dingguagua-desktop-darwin-arm64-") and name.endswith(".dmg")), None),
+              "server": next((name for name in files if name.startswith("octop-") and name.endswith(".whl")), None),
+          }
+          if any(value is None for value in matches.values()) or len(files) != 3:
+              raise SystemExit(f"expected one Windows EXE, one Apple silicon DMG, and one server wheel, found {sorted(files)}")
+
+          def describe(name):
+              path = files[name]
+              return {
+                  "name": name,
+                  "url": f"https://github.com/${{ github.repository }}/releases/download/{tag}/{name}",
+                  "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+              }
+
+          manifest = {
+              "version": version,
+              "tag": tag,
+              "release_url": f"https://github.com/${{ github.repository }}/releases/tag/{tag}",
+              "server": describe(matches["server"]),
+              "desktop": {
+                  "windows-amd64": describe(matches["windows-amd64"]),
+                  "darwin-arm64": describe(matches["darwin-arm64"]),
+              },
+          }
+          (root / "dingguagua-update-manifest.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(manifest, ensure_ascii=False, indent=2))
+          PY
           ls -lh release-assets/
 
       - name: Upload to GitHub Release

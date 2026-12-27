@@ -24,6 +24,7 @@ from typing import Any
 from octop.i18n import lookup, tr
 from octop.infra.desktop import desktop_shell_enabled
 from octop.infra.errors import ErrorCode, OctopError
+from octop.infra.setup.release_updates import fetch_release_manifests, fetch_server_wheel
 from octop.infra.utils.child_output import decode_child_output
 from octop.infra.utils.locale import DEFAULT_LOCALE
 from octop.infra.utils.paths import PathLayout
@@ -170,26 +171,26 @@ def get_local_version() -> str:
 
 
 @dataclass
-class PyPIInfo:
+class ReleaseInfo:
     version: str
-    """Newest version on the index, including pre-releases (``latest_any``)."""
+    """Newest Dingguagua release, including pre-releases (``latest_any``)."""
 
     description: str | None = None
     """Package long description."""
 
     source: str | None = None
-    """Label of the source that served this payload (e.g. ``pypi.org``)."""
+    """Canonical publisher for this release."""
 
     latest_stable: str | None = None
     """Newest non-pre-release version, or None if every release is a pre-release."""
 
 
-def fetch_latest_pypi_version(
+def fetch_latest_release_version(
     timeout: int = 10,
     *,
     include_prerelease: bool = False,
 ) -> str | None:
-    info = fetch_pypi_info(timeout=timeout)
+    info = fetch_release_info(timeout=timeout)
     if info is None:
         return None
     if include_prerelease:
@@ -263,36 +264,22 @@ def _description_for_version(
     return fallback
 
 
-def fetch_pypi_info(timeout: int = 10) -> PyPIInfo | None:
-    """Fetch version and long description from the PyPI JSON API.
-
-    ``version`` is the newest release including pre-releases. ``latest_stable``
-    is the newest non-pre-release (None when the index only has pre-releases).
-    Returns None on any network or parse failure.
-    """
+def fetch_release_info(timeout: int = 10) -> ReleaseInfo | None:
+    """Read the canonical Dingguagua version and notes from GitHub Releases."""
     try:
-        data = _load_pypi_json(_PYPI_URL, timeout)
-        info = data["info"]
-        versions = _usable_release_versions(data)
-        info_version = str(info["version"])
-        if info_version and info_version not in versions:
-            versions.append(info_version)
-        latest_any, latest_stable = pick_latest_versions(versions)
-        if latest_any is None:
-            latest_any = info_version
-            latest_stable = info_version if not is_prerelease(info_version) else None
-        raw_description = info.get("description")
-        description = raw_description if isinstance(raw_description, str) else None
-        if latest_any and latest_any != info_version:
-            description = _description_for_version(latest_any, description, timeout)
-        return PyPIInfo(
-            version=latest_any,
-            latest_stable=latest_stable,
-            description=description,
-            source="pypi.org",
+        releases = fetch_release_manifests(timeout)
+        if not releases:
+            return None
+        stable = next((release for release in releases if not release.prerelease), None)
+        latest = releases[0]
+        return ReleaseInfo(
+            version=latest.version,
+            latest_stable=stable.version if stable else None,
+            description=latest.notes,
+            source="github.com/MearyGao/dingguagua",
         )
-    except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError) as exc:
-        logger.warning("failed to fetch PyPI info: %s", exc)
+    except Exception as exc:
+        logger.warning("failed to fetch Dingguagua release info: %s", exc)
         return None
 
 
@@ -933,6 +920,7 @@ def _run_fpk_upgrade(
     verbose: bool = False,
     allow_prerelease: bool = False,
     version: str | None = None,
+    package_source: str | None = None,
     locale: str = DEFAULT_LOCALE,
 ) -> UpgradeResult:
     """FnOS FPK 部署下的在线升级：把新版安装到 launcher 实际加载的打包目录。
@@ -951,6 +939,45 @@ def _run_fpk_upgrade(
             error=tr("update.fpk_target_missing", locale, path=site_packages),
         )
     local_ver = get_local_version()
+    if package_source is not None:
+        installer = detect_installer()
+        python_exe = sys.executable
+        if installer == "uv":
+            release_cmd = [
+                find_uv_executable(),
+                "pip",
+                "install",
+                "--python",
+                python_exe,
+                "--target",
+                site_packages,
+                "--upgrade",
+                package_source,
+            ]
+        else:
+            release_cmd = [
+                python_exe,
+                "-m",
+                "pip",
+                "install",
+                "--upgrade",
+                "--upgrade-strategy",
+                "only-if-needed",
+                "--target",
+                site_packages,
+                package_source,
+            ]
+        rc, err = _run_install_cmd(
+            release_cmd, "GitHub Releases", verbose=verbose, timeout=_TARGET_INSTALL_TIMEOUT_S
+        )
+        if rc != 0:
+            return UpgradeResult(success=False, error=err or "release wheel install failed")
+        result = _verify_fpk_upgrade(
+            local_ver, site_packages, python_exe, [], version=version, locale=locale
+        )
+        if not result.success and result.error:
+            result.mirror_errors = [result.error]
+        return result
     ordered, mirror_errors = rank_install_indexes(version)
     python_exe = sys.executable
     installer = detect_installer()  # uv 优先：pip 对 octop-harness[all] 依赖树解析会卡死
@@ -1030,6 +1057,41 @@ def run_upgrade(
     # Cache this running updater's locale bundles before installation replaces
     # its package resources, so result messages use the matching translations.
     lookup("update.completed", locale)
+    try:
+        releases = fetch_release_manifests()
+        selected_version = version
+        if selected_version is None:
+            selected = next(
+                (release for release in releases if allow_prerelease or not release.prerelease),
+                None,
+            )
+            selected_version = selected.version if selected else None
+        if selected_version is None:
+            return UpgradeResult(success=False, error="No Dingguagua server release is available.")
+        wheel, wheel_name = fetch_server_wheel(selected_version)
+    except Exception as exc:
+        logger.warning("failed to retrieve Dingguagua server release: %s", exc)
+        return UpgradeResult(
+            success=False, error=f"Could not retrieve the GitHub Release package: {exc}"
+        )
+    with tempfile.TemporaryDirectory(prefix="dingguagua-upgrade-") as download_dir:
+        package_source = str(Path(download_dir) / wheel_name)
+        Path(package_source).write_bytes(wheel)
+        return _run_release_wheel_upgrade(
+            package_source,
+            selected_version,
+            verbose=verbose,
+            locale=locale,
+        )
+
+
+def _run_release_wheel_upgrade(
+    package_source: str,
+    version: str,
+    *,
+    verbose: bool,
+    locale: str,
+) -> UpgradeResult:
     # [FPK] FnOS FPK 部署：launcher 通过 PYTHONPATH 从应用中心托管的打包
     # site-packages 加载 octop，在线安装到系统 Python 永远不会被加载（重启
     # 无效）。launcher 导出 OCTOP_FPK_SITE_PACKAGES 指向该打包目录，升级即
@@ -1039,8 +1101,8 @@ def run_upgrade(
         return _run_fpk_upgrade(
             _fpk_site,
             verbose=verbose,
-            allow_prerelease=allow_prerelease,
             version=version,
+            package_source=package_source,
             locale=locale,
         )
 
@@ -1051,8 +1113,8 @@ def run_upgrade(
     try:
         result = _run_managed_upgrade(
             verbose=verbose,
-            allow_prerelease=allow_prerelease,
             version=version,
+            package_source=package_source,
             locale=locale,
         )
     except BaseException:
@@ -1070,19 +1132,55 @@ def _run_managed_upgrade(
     verbose: bool = False,
     allow_prerelease: bool = False,
     version: str | None = None,
+    package_source: str | None = None,
     locale: str = DEFAULT_LOCALE,
 ) -> UpgradeResult:
     installer = detect_installer()
     venv_python = resolve_venv_python()
     local_ver = get_local_version()
     target = green_packages_dir()
+    if package_source is not None:
+        if installer == "uv":
+            target_args = ["--target", str(target)] if target is not None else []
+            release_cmd = [
+                find_uv_executable(),
+                "pip",
+                "install",
+                "--python",
+                venv_python,
+                *target_args,
+                "--upgrade",
+                package_source,
+            ]
+        else:
+            release_cmd = [
+                venv_python,
+                "-m",
+                "pip",
+                "install",
+                "--upgrade",
+                "--upgrade-strategy",
+                "only-if-needed",
+            ]
+            if target is not None:
+                release_cmd.extend(["--target", str(target)])
+            release_cmd.append(package_source)
+        rc, err = _run_install_cmd(
+            release_cmd, "GitHub Releases", verbose=verbose, timeout=_TARGET_INSTALL_TIMEOUT_S
+        )
+        if rc != 0:
+            return UpgradeResult(success=False, error=err or "release wheel install failed")
+        result = _verify_upgrade(local_ver, venv_python, [], version=version, locale=locale)
+        if not result.success and result.error:
+            result.mirror_errors = [result.error]
+        return result
     ordered, mirror_errors = rank_install_indexes(version)
     fallback_deadline: float | None = None
 
     for index_url, label in ordered:
         if fallback_deadline is not None and time.monotonic() >= fallback_deadline:
             break
-        cmd = build_upgrade_command(
+        cmd: list[str] | None = build_upgrade_command(
             installer,
             venv_python,
             index_url=index_url,

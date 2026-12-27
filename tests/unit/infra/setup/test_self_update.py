@@ -10,11 +10,12 @@ from pathlib import Path
 
 import pytest
 
+from octop.infra.setup.release_updates import ReleaseManifest
 from octop.infra.setup.self_update import (
     UpgradeResult,
     _all_mirrors_failed,
     build_upgrade_command,
-    fetch_pypi_info,
+    fetch_release_info,
     index_label,
     is_newer,
     is_prerelease,
@@ -28,6 +29,26 @@ from octop.infra.setup.self_update import (
     run_upgrade,
     stash_console_scripts,
 )
+
+
+@pytest.fixture(autouse=True)
+def _release_source_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
+    manifest = ReleaseManifest(
+        "1.0.3",
+        "v1.0.3",
+        False,
+        "https://github.com/MearyGao/dingguagua/releases/tag/v1.0.3",
+        None,
+        {},
+        {},
+    )
+    monkeypatch.setattr(
+        "octop.infra.setup.self_update.fetch_release_manifests", lambda timeout=10: [manifest]
+    )
+    monkeypatch.setattr(
+        "octop.infra.setup.self_update.fetch_server_wheel",
+        lambda version, timeout=30: (b"wheel", f"octop-{version}-py3-none-any.whl"),
+    )
 
 
 def test_pep440_order() -> None:
@@ -87,77 +108,28 @@ def test_parse_changelog_for_beta_version() -> None:
     assert "stable only" not in notes
 
 
-class _JsonResp:
-    def __init__(self, payload: dict[str, object]) -> None:
-        self._raw = json.dumps(payload).encode()
-
-    def read(self) -> bytes:
-        return self._raw
-
-    def __enter__(self) -> _JsonResp:
-        return self
-
-    def __exit__(self, *args: object) -> None:
-        return None
-
-
-def test_fetch_pypi_info_loads_prerelease_description(
+def test_fetch_release_info_uses_latest_github_release(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    catalog = {
-        "info": {"version": "1.0.1", "description": "## [1.0.1]\n- stable only\n"},
-        "releases": {"1.0.1": [{}], "1.0.2b5": [{}]},
-    }
-    beta = {
-        "info": {
-            "version": "1.0.2b5",
-            "description": "## [1.0.2b5]\n- remote bridge\n\n## [1.0.1]\n- stable\n",
-        }
-    }
-    urls: list[str] = []
+    from octop.infra.setup.release_updates import ReleaseManifest
 
-    def fake_urlopen(req: object, timeout: int = 10) -> _JsonResp:
-        url = getattr(req, "full_url", "")
-        urls.append(url)
-        if url.endswith("/octop/json"):
-            return _JsonResp(catalog)
-        if url.endswith("/octop/1.0.2b5/json"):
-            return _JsonResp(beta)
-        raise AssertionError(url)
-
-    monkeypatch.setattr("octop.infra.setup.self_update.urllib.request.urlopen", fake_urlopen)
-    info = fetch_pypi_info()
+    manifests = [
+        ReleaseManifest(
+            "1.0.2b5", "v1.0.2b5", True, "https://github.com/release/beta", "beta notes", {}, {}
+        ),
+        ReleaseManifest(
+            "1.0.1", "v1.0.1", False, "https://github.com/release/stable", "stable notes", {}, {}
+        ),
+    ]
+    monkeypatch.setattr(
+        "octop.infra.setup.self_update.fetch_release_manifests", lambda _: manifests
+    )
+    info = fetch_release_info()
     assert info is not None
     assert info.version == "1.0.2b5"
     assert info.latest_stable == "1.0.1"
-    assert info.description is not None
-    assert "remote bridge" in info.description
-    assert any(url.endswith("/octop/1.0.2b5/json") for url in urls)
-
-
-def test_fetch_pypi_info_skips_versioned_fetch_when_stable_is_latest(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    catalog = {
-        "info": {"version": "1.0.1", "description": "## [1.0.1]\n- stable\n"},
-        "releases": {"1.0.1": [{}], "1.0.0": [{}]},
-    }
-    urls: list[str] = []
-
-    def fake_urlopen(req: object, timeout: int = 10) -> _JsonResp:
-        url = getattr(req, "full_url", "")
-        urls.append(url)
-        if url.endswith("/octop/json"):
-            return _JsonResp(catalog)
-        raise AssertionError(url)
-
-    monkeypatch.setattr("octop.infra.setup.self_update.urllib.request.urlopen", fake_urlopen)
-    info = fetch_pypi_info()
-    assert info is not None
-    assert info.version == "1.0.1"
-    assert info.description is not None
-    assert "stable" in info.description
-    assert urls == ["https://pypi.org/pypi/octop/json"]
+    assert info.description == "beta notes"
+    assert info.source == "github.com/MearyGao/dingguagua"
 
 
 def test_build_upgrade_command_prerelease_flags(
@@ -882,27 +854,17 @@ def test_pip_target_upgrade_with_stale_metadata_succeeds_without_retry(
         lambda _: ([("https://one.example", "one"), ("https://two.example", "two")], []),
     )
     calls: list[str] = []
-    downloads: list[Path] = []
     elapsed = 0.0
     monkeypatch.setattr(self_update.time, "monotonic", lambda: elapsed)
 
     def install(cmd: list[str], label: str, **kwargs: object) -> tuple[int, str]:
         nonlocal elapsed
-        if "download" in cmd:
-            assert kwargs["timeout"] == 90
-            assert "--no-deps" in cmd and "--only-binary=:all:" in cmd
-            assert "--pre" in cmd and cmd[-1] == "octop==1.0.2b5"
-            assert self_update.get_local_version() == "1.0.2b4"
-            directory = Path(cmd[cmd.index("--dest") + 1])
-            downloads.append(directory)
-            _write_upgrade_wheel(directory)
-            elapsed = 80.0
-            return 0, ""
-        assert kwargs["timeout"] == 90
+        assert kwargs["timeout"] == 900
         assert cmd[:4] == [sys.executable, "-m", "pip", "install"]
         assert cmd[cmd.index("--target") + 1] == str(tmp_path)
-        assert "--no-index" in cmd and "--no-deps" in cmd
-        assert Path(cmd[-1]) == downloads[0] / "octop-1.0.2b5-py3-none-any.whl"
+        assert Path(cmd[-1]).name == "octop-1.0.2b5-py3-none-any.whl"
+        assert Path(cmd[-1]).read_bytes() == b"wheel"
+        assert label == "GitHub Releases"
         calls.append(label)
         _write_octop_metadata(tmp_path, "1.0.2b5")
         _write_octop_package(tmp_path, "1.0.2b5")
@@ -912,8 +874,7 @@ def test_pip_target_upgrade_with_stale_metadata_succeeds_without_retry(
     result = run_upgrade(version="1.0.2b5", allow_prerelease=True)
     assert result.success
     assert result.installed_version == "1.0.2b5"
-    assert calls == ["one"]
-    assert all(not directory.exists() for directory in downloads)
+    assert calls == ["GitHub Releases"]
     assert self_update.get_local_version() == "1.0.2b5"
 
 

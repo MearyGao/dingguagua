@@ -12,7 +12,12 @@ import {
 } from "./installer";
 
 function asset(name: string, ext: string): DownloadAsset {
-  return { name, ext, url: "https://download.octop.cloud/x" };
+  return {
+    name,
+    ext,
+    url: "https://github.com/MearyGao/dingguagua/releases/download/v1/x",
+    sha256: "a".repeat(64),
+  };
 }
 
 test("installerKindFor maps manifest extensions", () => {
@@ -54,8 +59,9 @@ test("planInstall keeps the shell-selected url and kind", () => {
   });
   assert.deepEqual(plan, {
     kind: "dmg",
-    url: "https://download.octop.cloud/x",
+    url: "https://github.com/MearyGao/dingguagua/releases/download/v1/x",
     filename: "Octop-1.0.3-arm64.dmg",
+    sha256: "a".repeat(64),
   });
 });
 

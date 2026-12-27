@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import {
   channelHeadTag,
-  manifestFromDownloadsResponse,
+  manifestFromGitHubReleases,
   selectRelease,
   platformAssetKey,
   isValidAssetUrl,
@@ -13,14 +13,14 @@ const stable = {
   tag: "v1.0.2",
   releasesUrl: "https://github.com/x/releases",
   assets: {
-    mac_arm: { name: "Octop.dmg", ext: "dmg", url: "https://download.octop.cloud/Octop-1.0.2-arm64.dmg" },
+    mac_arm: { name: "dingguagua.dmg", ext: "dmg", url: "https://github.com/MearyGao/dingguagua/releases/download/v1.0.2/dingguagua.dmg", sha256: "a".repeat(64) },
   },
 };
 const beta = {
   tag: "v1.0.3b1",
   releasesUrl: "https://github.com/x/releases",
   assets: {
-    mac_arm: { name: "Octop.dmg", ext: "dmg", url: "https://download.octop.cloud/Octop-1.0.3b1-arm64.dmg" },
+    mac_arm: { name: "dingguagua.dmg", ext: "dmg", url: "https://github.com/MearyGao/dingguagua/releases/download/v1.0.3b1/dingguagua.dmg", sha256: "b".repeat(64) },
   },
 };
 
@@ -85,29 +85,32 @@ test("missing platform asset yields no update", () => {
   assert.equal(sel, null);
 });
 
-test("downloads envelope unwraps data.client and ignores pet", () => {
-  const manifest = manifestFromDownloadsResponse({
-    success: true,
-    code: 0,
-    msg: "ok",
-    data: {
-      client: { stable, beta },
-      pet: { tag: "v0.2.0" },
+test("GitHub Release API and release manifests build the stable/beta catalog", async () => {
+  const releases = [
+    { tag_name: beta.tag, prerelease: true, assets: [{ name: "dingguagua-update-manifest.json", browser_download_url: "https://github.com/manifest-beta" }] },
+    { tag_name: stable.tag, prerelease: false, assets: [{ name: "dingguagua-update-manifest.json", browser_download_url: "https://github.com/manifest-stable" }] },
+  ];
+  const manifest = await manifestFromGitHubReleases(releases, async (url) => ({
+    tag: url.endsWith("beta") ? beta.tag : stable.tag,
+    release_url: "https://github.com/MearyGao/dingguagua/releases/tag/v1.0.2",
+    desktop: {
+      "darwin-arm64": stable.assets.mac_arm,
+      "windows-amd64": {
+        name: "dingguagua.exe",
+        url: "https://github.com/MearyGao/dingguagua/releases/download/v1.0.2/dingguagua.exe",
+        sha256: "c".repeat(64),
+      },
     },
-  });
-  const sel = selectRelease(manifest, "1.0.1", "mac_arm", true);
-  assert.equal(sel?.tag, "v1.0.2");
+  }));
+  assert.equal(manifest.client.stable?.tag, stable.tag);
+  assert.equal(manifest.client.beta?.tag, beta.tag);
 });
 
-test("failed or incomplete downloads envelope is a check failure", () => {
-  assert.throws(
-    () => manifestFromDownloadsResponse({ success: false, data: { client: { stable } } }),
-    /failure/,
-  );
-  assert.throws(
-    () => manifestFromDownloadsResponse({ success: true, data: { pet: {} } }),
-    /data\.client/,
-  );
+test("GitHub Release API requires a release list", async () => {
+  await assert.rejects(manifestFromGitHubReleases({}, async () => ({})), /was not a list/);
+});
+
+test("missing update channels remain a selection failure", () => {
   assert.throws(
     () => selectRelease({ client: {} }, "1.0.1", "mac_arm", true),
     /selected channel/,
@@ -115,7 +118,8 @@ test("failed or incomplete downloads envelope is a check failure", () => {
 });
 
 test("non-download-host urls are rejected", () => {
-  assert.equal(isValidAssetUrl("https://download.octop.cloud/a.dmg"), true);
-  assert.equal(isValidAssetUrl("http://download.octop.cloud/a.dmg"), false);
+  assert.equal(isValidAssetUrl("https://github.com/MearyGao/dingguagua/releases/download/v1/a.dmg"), true);
+  assert.equal(isValidAssetUrl("http://github.com/MearyGao/dingguagua/releases/download/v1/a.dmg"), false);
+  assert.equal(isValidAssetUrl("https://github.com/other/repo/releases/download/v1/a.dmg"), false);
   assert.equal(isValidAssetUrl("https://evil.example/a.dmg"), false);
 });

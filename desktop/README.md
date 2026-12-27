@@ -207,8 +207,8 @@ download, service-exit, and handoff progress; the taskbar or Dock mirrors the
 download.
 
 1. `main/update/update-coordinator.ts` selects the release from the manifest
-   (stable/beta preference, never a downgrade, `https` + `download.octop.cloud`
-   only).
+   (stable/beta preference, never a downgrade, and `https` assets from the
+   Dingguagua GitHub Release only).
 2. `main/update/download.ts` streams the installer into `$TMPDIR/octop-update`
    and reports that progress to the settings page and the taskbar/Dock.
 3. API admission closes (the `octop://app/api/*` proxy answers `503`), then
@@ -222,8 +222,7 @@ download.
    reloads, so a failed hand-off does not leave a dead backend.
 
 Not covered yet: the §3.4 "running tasks" confirmation before quit (the backend
-has no task-query endpoint) and manifest-level digests — release assets carry no
-checksum, so only the pinned-download-host rule is enforced.
+has no task-query endpoint) and manifest-level SHA-256 digests are verified before installation.
 
 ## Data directory
 

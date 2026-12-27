@@ -5,6 +5,7 @@
  */
 
 import { createWriteStream } from "node:fs";
+import { createHash } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -18,6 +19,7 @@ export type FetchLike = (
 export interface DownloadOptions {
   /** ``total`` is 0 when the server omits content-length. */
   onProgress?: (received: number, total: number) => void;
+  sha256?: string;
 }
 
 export async function downloadToFile(
@@ -32,9 +34,11 @@ export async function downloadToFile(
 
   const total = Number(res.headers.get("content-length") ?? 0) || 0;
   let received = 0;
+  const hash = createHash("sha256");
   const counter = new Transform({
     transform(chunk: Buffer, _encoding, callback) {
       received += chunk.length;
+      hash.update(chunk);
       options.onProgress?.(received, total);
       callback(null, chunk);
     },
@@ -46,6 +50,9 @@ export async function downloadToFile(
       counter,
       createWriteStream(destPath),
     );
+    if (options.sha256 && hash.digest("hex").toLowerCase() !== options.sha256.toLowerCase()) {
+      throw new Error("下载文件 SHA-256 校验失败");
+    }
   } catch (err) {
     await rm(destPath, { force: true }).catch(() => undefined);
     throw err;

@@ -68,6 +68,7 @@ export interface InstallPlan {
   kind: InstallerKind;
   url: string;
   filename: string;
+  sha256: string;
 }
 
 export function planInstall(selected: SelectedRelease): InstallPlan {
@@ -75,6 +76,7 @@ export function planInstall(selected: SelectedRelease): InstallPlan {
     kind: installerKindFor(selected.asset),
     url: selected.asset.url,
     filename: downloadFilename(selected.asset, selected.tag),
+    sha256: selected.asset.sha256,
   };
 }
 

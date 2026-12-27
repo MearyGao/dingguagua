@@ -11,6 +11,7 @@ export interface DownloadAsset {
   name: string;
   ext: string;
   url: string;
+  sha256: string;
 }
 
 export interface ChannelRelease {
@@ -27,23 +28,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/**
- * Unwrap ``GET /api/downloads``.
- * The catalog the shell reads is ``data.client``; ``data.pet`` is another product.
- * ``success !== true`` or a missing ``client`` is a check failure, so the page
- * does not treat the installed version as already current.
- */
-export function manifestFromDownloadsResponse(body: unknown): DownloadManifest {
-  if (!isRecord(body) || body.success !== true) {
-    throw new Error("downloads endpoint reported failure");
-  }
-  const data = body.data;
-  if (!isRecord(data) || !isRecord(data.client)) {
-    throw new Error("downloads response is missing data.client");
-  }
-  return { client: data.client as DownloadManifest["client"] };
-}
-
 export type PlatformKey = "mac_arm" | "mac_intel" | "win_x64" | "win_arm";
 
 export function platformAssetKey(platform: NodeJS.Platform, arch: string): PlatformKey | null {
@@ -58,16 +42,83 @@ export interface SelectedRelease {
   releasesUrl: string;
 }
 
-const ALLOWED_DOWNLOAD_HOST = "download.octop.cloud";
+const ALLOWED_DOWNLOAD_HOST = "github.com";
 
-/** Only ``https`` assets from the fixed download host are accepted. */
+/** Only versioned Release assets from the Dingguagua repository are accepted. */
 export function isValidAssetUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "https:" && parsed.hostname === ALLOWED_DOWNLOAD_HOST;
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname === ALLOWED_DOWNLOAD_HOST &&
+      parsed.pathname.startsWith("/MearyGao/dingguagua/releases/download/")
+    );
   } catch {
     return false;
   }
+}
+
+/** Convert GitHub release API data and each release's signed manifest into the shell catalog. */
+export async function manifestFromGitHubReleases(
+  releases: unknown,
+  fetchJson: (url: string) => Promise<unknown>,
+): Promise<DownloadManifest> {
+  if (!Array.isArray(releases)) throw new Error("GitHub releases response was not a list");
+  const candidates = releases.filter(
+    (release): release is Record<string, unknown> =>
+      isRecord(release) && release.draft !== true && typeof release.tag_name === "string",
+  );
+
+  async function readRelease(prerelease: boolean): Promise<ChannelRelease | undefined> {
+    const release = candidates.find((candidate) => candidate.prerelease === prerelease);
+    if (!release || !Array.isArray(release.assets)) return undefined;
+    const manifestAsset = release.assets.find(
+      (asset) => isRecord(asset) && asset.name === "dingguagua-update-manifest.json",
+    );
+    if (!isRecord(manifestAsset) || typeof manifestAsset.browser_download_url !== "string") {
+      return undefined; // Existing releases predate the unified manifest.
+    }
+    const manifest = await fetchJson(manifestAsset.browser_download_url);
+    if (!isRecord(manifest) || manifest.tag !== release.tag_name || !isRecord(manifest.desktop)) {
+      throw new Error("GitHub release update manifest is invalid");
+    }
+    const assets: ChannelRelease["assets"] = {};
+    const platformMap = {
+      "darwin-arm64": "mac_arm",
+      "windows-amd64": "win_x64",
+    } as const;
+    for (const [releasePlatform, platformKey] of Object.entries(platformMap) as [
+      keyof typeof platformMap,
+      (typeof platformMap)[keyof typeof platformMap],
+    ][]) {
+      const asset = manifest.desktop[releasePlatform];
+      if (
+        !isRecord(asset) ||
+        typeof asset.name !== "string" ||
+        typeof asset.url !== "string" ||
+        typeof asset.sha256 !== "string" ||
+        !/^[a-f0-9]{64}$/i.test(asset.sha256) ||
+        !isValidAssetUrl(asset.url)
+      ) {
+        throw new Error(`GitHub release manifest is missing ${releasePlatform}`);
+      }
+      assets[platformKey] = {
+        name: asset.name,
+        ext: asset.name.split(".").pop() ?? "",
+        url: asset.url,
+        sha256: asset.sha256,
+      };
+    }
+    if (typeof manifest.release_url !== "string") {
+      throw new Error("GitHub release manifest is missing its release URL");
+    }
+    return { tag: String(release.tag_name), releasesUrl: manifest.release_url, assets };
+  }
+
+  const stable = await readRelease(false);
+  const beta = await readRelease(true);
+  if (!stable && !beta) throw new Error("GitHub has no published Dingguagua releases");
+  return { client: { stable, beta } };
 }
 
 /**

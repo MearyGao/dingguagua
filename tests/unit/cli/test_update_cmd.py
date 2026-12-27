@@ -16,8 +16,8 @@ def test_update_check_only_no_install(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(
         update_cmd,
-        "fetch_pypi_info",
-        lambda: self_update.PyPIInfo(version="9.9.9", latest_stable="9.9.9"),
+        "fetch_release_info",
+        lambda: self_update.ReleaseInfo(version="9.9.9", latest_stable="9.9.9"),
     )
     monkeypatch.setattr(update_cmd, "get_local_version", lambda: "0.1.0")
     monkeypatch.setattr(update_cmd, "get_editable_path", lambda: None)
@@ -42,8 +42,8 @@ def test_update_yes_runs_upgrade(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(
         update_cmd,
-        "fetch_pypi_info",
-        lambda: self_update.PyPIInfo(version="9.9.9", latest_stable="9.9.9"),
+        "fetch_release_info",
+        lambda: self_update.ReleaseInfo(version="9.9.9", latest_stable="9.9.9"),
     )
     monkeypatch.setattr(update_cmd, "get_local_version", lambda: "0.1.0")
     monkeypatch.setattr(update_cmd, "get_editable_path", lambda: None)
@@ -74,8 +74,8 @@ def test_update_already_latest(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(
         update_cmd,
-        "fetch_pypi_info",
-        lambda: self_update.PyPIInfo(version="0.1.0", latest_stable="0.1.0"),
+        "fetch_release_info",
+        lambda: self_update.ReleaseInfo(version="0.1.0", latest_stable="0.1.0"),
     )
     monkeypatch.setattr(update_cmd, "get_local_version", lambda: "0.1.0")
     monkeypatch.setattr(update_cmd, "get_editable_path", lambda: None)
@@ -155,8 +155,8 @@ def test_update_check_skips_prerelease_by_default(monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(
         update_cmd,
-        "fetch_pypi_info",
-        lambda: self_update.PyPIInfo(version="0.9.34b1", latest_stable="0.1.0"),
+        "fetch_release_info",
+        lambda: self_update.ReleaseInfo(version="0.9.34b1", latest_stable="0.1.0"),
     )
     monkeypatch.setattr(update_cmd, "get_local_version", lambda: "0.1.0")
     monkeypatch.setattr(update_cmd, "get_editable_path", lambda: None)
@@ -176,8 +176,8 @@ def test_update_allow_prerelease_check_shows_prerelease(
 
     monkeypatch.setattr(
         update_cmd,
-        "fetch_pypi_info",
-        lambda: self_update.PyPIInfo(version="0.9.34b1", latest_stable="0.1.0"),
+        "fetch_release_info",
+        lambda: self_update.ReleaseInfo(version="0.9.34b1", latest_stable="0.1.0"),
     )
     monkeypatch.setattr(update_cmd, "get_local_version", lambda: "0.1.0")
     monkeypatch.setattr(update_cmd, "get_editable_path", lambda: None)
@@ -195,8 +195,8 @@ def test_update_allow_prerelease_installs_prerelease(
 
     monkeypatch.setattr(
         update_cmd,
-        "fetch_pypi_info",
-        lambda: self_update.PyPIInfo(version="0.9.34b1", latest_stable="0.1.0"),
+        "fetch_release_info",
+        lambda: self_update.ReleaseInfo(version="0.9.34b1", latest_stable="0.1.0"),
     )
     monkeypatch.setattr(update_cmd, "get_local_version", lambda: "0.1.0")
     monkeypatch.setattr(update_cmd, "get_editable_path", lambda: None)
@@ -226,8 +226,8 @@ def test_update_editable_install_exits_nonzero(monkeypatch: pytest.MonkeyPatch) 
 
     monkeypatch.setattr(
         update_cmd,
-        "fetch_pypi_info",
-        lambda: self_update.PyPIInfo(version="9.9.9", latest_stable="9.9.9"),
+        "fetch_release_info",
+        lambda: self_update.ReleaseInfo(version="9.9.9", latest_stable="9.9.9"),
     )
     monkeypatch.setattr(update_cmd, "get_local_version", lambda: "0.1.0")
     monkeypatch.setattr(update_cmd, "get_editable_path", lambda: "/src/orca")
