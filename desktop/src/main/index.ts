@@ -74,6 +74,7 @@ import {
 } from "./update/update-coordinator";
 import { downloadToFile } from "./update/download";
 import { installUpdate, type InstallOutcome, type InstallerKind } from "./update/installer";
+import { scheduleMacInstallerOpenAfterExit } from "./update/mac-installer-handoff";
 import {
   dashboardDevOrigin,
   readDashboardDev,
@@ -504,6 +505,12 @@ function sendUpdateProgress(
 
 async function handOffToInstaller(kind: InstallerKind, path: string): Promise<void> {
   if (kind === "appimage") await fs.chmod(path, 0o755);
+  if (process.platform === "darwin" && kind === "dmg") {
+    // Finder can start replacing the app before app.quit() finishes. A detached
+    // helper waits for this process to exit before opening the downloaded DMG.
+    scheduleMacInstallerOpenAfterExit(path, process.pid);
+    return;
+  }
   if (process.platform === "win32" && (kind === "exe" || kind === "msi")) {
     // NSIS/MSI must replace the running shell: start the installer detached and
     // let this process exit right after (§6.3 step 3).
