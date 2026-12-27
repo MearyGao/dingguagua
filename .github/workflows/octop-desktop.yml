@@ -270,8 +270,10 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: dingguagua-server-wheel
+          pattern: octop-*.whl
           path: downloaded-assets
+          merge-multiple: true
+          skip-decompress: true
 
       - name: Build unified release manifest
         run: |
