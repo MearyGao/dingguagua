@@ -539,6 +539,12 @@ async def test_new_directory_user_gets_the_preset_role_template(
         "tasks",
         "token_usage",
         "tools",
+        "workflow_edit",
+        "workflow_operate",
+        "workflow_publish",
+        "workflow_run",
+        "workflow_tasks",
+        "workflows",
     ]
     # The preset user template defines no policies; nothing extra may be applied.
     assert srv.services.user_policy_repo.list_for_user(row.id) == []

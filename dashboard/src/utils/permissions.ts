@@ -83,6 +83,17 @@ export const PERM = {
   ],
   experts: ["experts"],
   tasks: ["tasks"],
+  workflows: ["workflows", "workflow_edit", "workflow_publish", "workflow_run"],
+  workflowRuns: ["workflows", "workflow_run", "workflow_operate"],
+  workflowTasks: ["workflow_tasks"],
+  workflowNavigation: [
+    "workflows",
+    "workflow_edit",
+    "workflow_publish",
+    "workflow_run",
+    "workflow_operate",
+    "workflow_tasks",
+  ],
   tokenUsage: ["token_usage"],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -111,6 +122,7 @@ export const PLUGIN_TAB_PERMISSIONS = {
 export const NAV_PERMISSIONS = {
   experts: PERM.experts,
   tasks: PERM.tasks,
+  workflows: PERM.workflowNavigation,
   "token-usage": PERM.tokenUsage,
   personalization: PERM.personalization,
   channels: PERM.channels,
@@ -356,6 +368,12 @@ export function pathPermissionKeys(pathname: string): PermissionKeys | null {
   if (pathname === "/experts" || pathname.startsWith("/experts/")) {
     return PERM.experts;
   }
+  if (pathname === "/workflows/tasks") return PERM.workflowTasks;
+  if (pathname.startsWith("/workflows/runs/"))
+    return [...PERM.workflowRuns, ...PERM.workflowTasks];
+  if (pathname === "/workflows/runs") return PERM.workflowRuns;
+  if (pathname === "/workflows") return PERM.workflowNavigation;
+  if (pathname.startsWith("/workflows/")) return PERM.workflows;
   if (pathname === "/tasks" || pathname.startsWith("/tasks/")) {
     return PERM.tasks;
   }

@@ -162,7 +162,7 @@
       "native_allow_session": "本会话允许",
       "native_allow_all": "放通所有",
       "native_reject": "拒绝",
-        "native_number_hint": "请直接回复 1、2、3 或 4",
+      "native_number_hint": "请直接回复 1、2、3 或 4",
       "native_settled_approve": "已批准",
       "native_settled_allow_session": "已本会话允许",
       "native_settled_allow_all": "已放通所有",
@@ -688,7 +688,13 @@
     "WEBAUTHN_LOGIN_DISABLED": "登录页的通行密钥登录已关闭。管理员可在「应用设置 → 通行密钥」中开启。",
     "GIT_NO_CHANGES": "没有可提交的更改。",
     "GIT_COMMIT_MESSAGE_INVALID": "模型没有返回可用的提交信息，请手动填写。",
-    "GIT_PUSH_DETACHED": "当前处于 detached HEAD，无法推送。"
+    "GIT_PUSH_DETACHED": "当前处于 detached HEAD，无法推送。",
+    "WORKFLOW_CONFIG_INVALID": "工作流配置不完整或无效。",
+    "WORKFLOW_CONFLICT": "流程已发生变化，请刷新后重试。",
+    "WORKFLOW_GRAPH_INVALID": "流程校验未通过，请检查节点和连线。",
+    "WORKFLOW_EXECUTION_FAILED": "工作流执行失败，请查看执行记录。",
+    "WORKFLOW_RESULT_UNKNOWN": "业务写入结果待核实，请勿重复提交。",
+    "WORKFLOW_TASK_INVALID": "任务已处理、数据版本已变化或当前操作无效。"
   },
   "desktop": {
     "install_log_deps": "正在安装 Python 依赖…",

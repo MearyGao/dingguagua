@@ -69,6 +69,12 @@ PERMISSIONS: dict[str, PermissionDef] = {
     # Ungrouped pages. Default-on for new users. Chat is not a permission.
     "experts": _p("experts", "nav", "专家", "Experts"),
     "tasks": _p("tasks", "nav", "自动化", "Automation"),
+    "workflows": _p("workflows", "nav", "工作流", "Workflows"),
+    "workflow_edit": _p("workflow_edit", "nav", "编辑工作流", "Edit workflows"),
+    "workflow_publish": _p("workflow_publish", "nav", "发布工作流", "Publish workflows"),
+    "workflow_run": _p("workflow_run", "nav", "运行工作流", "Run workflows"),
+    "workflow_tasks": _p("workflow_tasks", "nav", "处理工作流待办", "Process workflow tasks"),
+    "workflow_operate": _p("workflow_operate", "nav", "运维工作流", "Operate workflows"),
     "token_usage": _p("token_usage", "nav", "Token 统计", "Token usage"),
     # --- settings (nav.settings) — listed & default-selected for new users ---
     # Personalization tabs. ``channels`` is also a sidebar item; the rest are

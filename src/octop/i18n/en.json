@@ -162,7 +162,7 @@
       "native_allow_session": "Allow tool",
       "native_allow_all": "Allow all",
       "native_reject": "Reject",
-        "native_number_hint": "Reply with 1, 2, 3, or 4 directly.",
+      "native_number_hint": "Reply with 1, 2, 3, or 4 directly.",
       "native_settled_approve": "Approved",
       "native_settled_allow_session": "This tool",
       "native_settled_allow_all": "Allow all",
@@ -688,7 +688,13 @@
     "WEBAUTHN_LOGIN_DISABLED": "Passkey sign-in on the login page is turned off. An administrator can enable it under App settings → Passkeys.",
     "GIT_NO_CHANGES": "There are no changes to commit.",
     "GIT_COMMIT_MESSAGE_INVALID": "The model did not return a usable commit message; please write one.",
-    "GIT_PUSH_DETACHED": "Cannot push while HEAD is detached."
+    "GIT_PUSH_DETACHED": "Cannot push while HEAD is detached.",
+    "WORKFLOW_CONFIG_INVALID": "Workflow configuration is incomplete or invalid.",
+    "WORKFLOW_CONFLICT": "The workflow has changed. Refresh and try again.",
+    "WORKFLOW_GRAPH_INVALID": "Workflow validation failed. Check nodes and connections.",
+    "WORKFLOW_EXECUTION_FAILED": "Workflow execution failed. Check execution records.",
+    "WORKFLOW_RESULT_UNKNOWN": "The write result requires verification. Do not submit it again.",
+    "WORKFLOW_TASK_INVALID": "The task was processed, its data version changed, or the action is invalid."
   },
   "desktop": {
     "install_log_deps": "Installing Python dependencies…",

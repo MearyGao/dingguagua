@@ -4,6 +4,7 @@ import { Navigate, useLocation } from "react-router-dom";
 
 // Lazy-loaded pages — Common
 const ExpertsPage = lazy(() => import("../pages/Experts"));
+const WorkflowsPage = lazy(() => import("../pages/Workflows"));
 const CronJobsPage = lazy(() => import("../pages/Control/CronJobs"));
 const ConnectorsPage = lazy(() => import("../pages/Agent/Connectors"));
 const SkillPackagesPage = lazy(() => import("../pages/SkillPackages"));
@@ -62,6 +63,7 @@ export const pathToKey: Record<string, string> = {
   // Common
   "/experts": "experts",
   "/tasks": "tasks",
+  "/workflows": "workflows",
   "/connectors": "connectors",
   "/skill-packages": "skill-packages",
   "/knowledge-bases": "knowledge-bases",
@@ -118,6 +120,7 @@ export const FULLSCREEN_PATHS = new Set([
   "/workbench/browser",
   "/workbench/cloud",
   "/chat",
+  "/workflows",
   "/remote-desktop",
   "/remote-desktop/desktop",
   "/remote-desktop/phone",
@@ -161,6 +164,7 @@ export function resolveSelectedKey(pathname: string): string {
     }
   }
   if (pathname.startsWith("/chat/")) return "chat";
+  if (pathname.startsWith("/workflows/")) return "workflows";
   if (pathname.startsWith("/workbench/")) return "workbench";
   if (pathname.startsWith("/remote-desktop/")) return "remote-desktop";
   if (pathname.startsWith("/personalization/")) return "personalization";
@@ -176,6 +180,11 @@ export const routeConfigs: RouteConfig[] = [
   // Common
   { path: "/experts", element: <ExpertsPage /> },
   { path: "/tasks", element: <CronJobsPage /> },
+  { path: "/workflows", element: <WorkflowsPage /> },
+  { path: "/workflows/:workflowId", element: <WorkflowsPage /> },
+  { path: "/workflows/runs", element: <WorkflowsPage /> },
+  { path: "/workflows/runs/:runId", element: <WorkflowsPage /> },
+  { path: "/workflows/tasks", element: <WorkflowsPage /> },
   { path: "/connectors", element: <ConnectorsPage /> },
   { path: "/skill-packages", element: <SkillPackagesPage /> },
   { path: "/knowledge-bases", element: <KnowledgeBasesPage /> },

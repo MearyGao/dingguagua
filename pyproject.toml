@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "octop"
-version = "1.0.12"
+version = "1.0.13"
 description = "Smarter self-hosted AI assistant for multiple users and agents, built on octop-harness"
 readme = "README.md"
 license = { text = "MIT" }
@@ -30,6 +30,7 @@ dependencies = [
     # The socks extra pulls in socksio. Without it httpx raises ImportError as
     # soon as a client is built under a SOCKS ALL_PROXY, so every LLM call fails.
     "httpx[socks]>=0.27",
+    "jsonschema>=4.23,<5",
     "scalar-fastapi>=1.0",
     "edge-tts>=6.1",
     "segno>=1.6",

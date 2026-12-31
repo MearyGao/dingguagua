@@ -420,6 +420,7 @@ def build_app(server: OctopServer) -> FastAPI:
         user_roles,
         users,
         voice,
+        workflows,
         workspace,
         workspace_git,
     )
@@ -499,6 +500,7 @@ def build_app(server: OctopServer) -> FastAPI:
             _RouterMount(text_assist.router, "/api", ["text-assist"]),
             _RouterMount(workspace.router, "/api", ["workspace"]),
             _RouterMount(workspace_git.router, "/api", ["git"]),
+            _RouterMount(workflows.router, "/api", ["workflows"]),
             _RouterMount(file_checkpoints.router, "/api", ["git"]),
             _RouterMount(agent_files.router, "/api", ["agent_files"]),
             _RouterMount(memory.router, "/api", ["memory"]),

@@ -22,6 +22,8 @@
   },
   "dependencies": {
     "@aiden0z/pptx-renderer": "^1.2.4",
+    "@flowgram.ai/free-layout-editor": "1.0.16",
+    "@flowgram.ai/minimap-plugin": "1.0.16",
     "@monaco-editor/react": "^4.7.0",
     "@xterm/addon-fit": "0.10.0",
     "@xterm/addon-web-links": "0.11.0",

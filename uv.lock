@@ -2684,7 +2684,7 @@ wheels = [
 
 [[package]]
 name = "octop"
-version = "1.0.12"
+version = "1.0.13"
 source = { editable = "." }
 dependencies = [
     { name = "acme" },
@@ -2700,6 +2700,7 @@ dependencies = [
     { name = "firecrawl-anydoc" },
     { name = "httpx", extra = ["socks"] },
     { name = "josepy" },
+    { name = "jsonschema" },
     { name = "langchain-core" },
     { name = "langgraph-checkpoint-postgres" },
     { name = "lark-oapi" },
@@ -2801,6 +2802,7 @@ requires-dist = [
     { name = "httpx", extras = ["socks"], specifier = ">=0.27" },
     { name = "huggingface-hub", marker = "extra == 'local-embedding'", specifier = ">=0.20" },
     { name = "josepy", specifier = ">=2.2.0" },
+    { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "langchain-core", specifier = ">=1.4.8" },
     { name = "langgraph-checkpoint-postgres", specifier = ">=2.0" },
     { name = "lark-oapi", specifier = ">=1.7.3" },
