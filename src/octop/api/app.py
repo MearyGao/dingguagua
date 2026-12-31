@@ -355,6 +355,7 @@ def build_app(server: OctopServer) -> FastAPI:
     from octop.api.routers import (
         acp,
         admin,
+        admin_resources,
         agent_files,
         agent_mcp,
         agent_tools,
@@ -474,6 +475,7 @@ def build_app(server: OctopServer) -> FastAPI:
             _RouterMount(providers.router, "/api/providers", ["providers"]),
             _RouterMount(voice.router, "/api/voice", ["voice"]),
             _RouterMount(admin.router, "/api/admin", ["admin"]),
+            _RouterMount(admin_resources.router, "/api/admin", ["admin"]),
             _RouterMount(app_config.router, "/api", ["admin"]),
             _RouterMount(branding.router, "/api", ["admin"]),
             _RouterMount(themes.router, "/api", ["admin"]),

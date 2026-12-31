@@ -476,6 +476,7 @@
     "newVersionBadgeShort": "新",
     "admin": "管理",
     "adminUsers": "用户管理",
+    "adminResources": "全局资源",
     "adminSso": "单点登录",
     "adminMemory": "记忆设置",
     "adminStorage": "存储与沙箱",
@@ -9213,6 +9214,10 @@
     "adminUsers": {
       "title": "用户管理",
       "subtitle": "管理内置账号与登录方式（通用 OIDC、飞书、企微、钉钉）"
+    },
+    "adminResources": {
+      "title": "全局资源管理",
+      "subtitle": "查看平台内用户创建的专家与连接器"
     },
     "adminSso": {
       "title": "通用OIDC",

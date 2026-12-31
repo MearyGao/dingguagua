@@ -15,9 +15,10 @@ from pydantic import BaseModel, Field
 
 from octop.api.common.content_disposition import content_disposition
 from octop.api.common.upload_limit import read_upload_capped
-from octop.api.deps import get_server, require_permission
+from octop.api.deps import get_server, require_any_permission, require_permission
 from octop.infra.db.repos.workflows import LOCAL_ENGINE
 from octop.infra.errors import ErrorCode, OctopError
+from octop.infra.users.permissions import user_has_permission
 from octop.infra.utils.ulid import new_ulid as make_ulid
 from octop.infra.workflows.execution import authorized_tools
 from octop.infra.workflows.service import (
@@ -88,7 +89,7 @@ def _wake_worker(server: Any) -> None:
 
 @router.get("/resources", summary="List workflow resources")
 async def resources(
-    user: Any = _route_permission("workflows"), server: Any = Depends(get_server)
+    user: Any = _route_permission("workflow_edit"), server: Any = Depends(get_server)
 ) -> dict[str, Any]:
     runtime = server.app_runtime
     agents: list[dict[str, Any]] = []
@@ -120,7 +121,7 @@ async def resources(
 async def resource_tools(
     agent_id: str,
     server_name: str,
-    user: Any = _route_permission("workflows"),
+    user: Any = _route_permission("workflow_edit"),
     server: Any = Depends(get_server),
 ) -> list[dict[str, Any]]:
     tools = await authorized_tools(server, agent_id, server_name, user)
@@ -141,7 +142,10 @@ async def resource_tools(
 
 @router.get("", summary="List workflows")
 async def list_workflows(
-    user: Any = _route_permission("workflows"), server: Any = Depends(get_server)
+    user: Any = Depends(
+        require_any_permission("workflows", "workflow_edit", "workflow_publish", "workflow_run")
+    ),
+    server: Any = Depends(get_server),
 ) -> list[dict[str, Any]]:
     return server.services.workflow_repo.list_definitions(None if user.is_admin else user.id)
 
@@ -170,11 +174,11 @@ async def list_runs(
     q: str = "",
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    user: Any = _route_permission("workflow_run"),
+    user: Any = Depends(require_any_permission("workflow_run", "workflow_operate")),
     server: Any = Depends(get_server),
 ) -> list[dict[str, Any]]:
     return server.services.workflow_repo.list_runs(
-        None if user.is_admin else user.id,
+        None if user.is_admin or user_has_permission(user, "workflow_operate") else user.id,
         workflow_id=workflow_id,
         status=status,
         q=q,
@@ -245,7 +249,11 @@ async def download_workflow_file(
 
 @router.get("/{workflow_id}", summary="Get workflow")
 async def get_workflow(
-    workflow_id: str, user: Any = _route_permission("workflows"), server: Any = Depends(get_server)
+    workflow_id: str,
+    user: Any = Depends(
+        require_any_permission("workflows", "workflow_edit", "workflow_publish", "workflow_run")
+    ),
+    server: Any = Depends(get_server),
 ) -> dict[str, Any]:
     return require_definition(server.services, workflow_id, user)
 
@@ -332,7 +340,9 @@ async def publish_workflow(
 
 @router.get("/{workflow_id}/versions", summary="List workflow versions")
 async def versions(
-    workflow_id: str, user: Any = _route_permission("workflows"), server: Any = Depends(get_server)
+    workflow_id: str,
+    user: Any = Depends(require_any_permission("workflows", "workflow_edit", "workflow_publish")),
+    server: Any = Depends(get_server),
 ) -> list[dict[str, Any]]:
     require_definition(server.services, workflow_id, user)
     return server.services.workflow_repo.list_versions(workflow_id)
@@ -378,7 +388,9 @@ async def start_workflow(
 
 @router.get("/runs/{run_id}", summary="Get workflow run")
 async def get_run(
-    run_id: str, user: Any = _route_permission("workflow_run"), server: Any = Depends(get_server)
+    run_id: str,
+    user: Any = Depends(require_any_permission("workflow_run", "workflow_operate")),
+    server: Any = Depends(get_server),
 ) -> dict[str, Any]:
     row = require_run(server.services, run_id, user)
     row["node_runs"] = server.services.workflow_repo.list_node_runs(run_id)

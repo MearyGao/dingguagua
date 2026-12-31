@@ -51,6 +51,19 @@ describe("pathPermissionKeys", () => {
     expect([...PERM.advancedPage]).toContain("captcha");
   });
 
+  it("gates the administrator resource overview by its own permission", () => {
+    expect(pathPermissionKeys("/admin/resources")).toEqual(["admin_resources"]);
+    expect(
+      canAccessPath({ role: "user", permissions: [] }, "/admin/resources"),
+    ).toBe(false);
+    expect(
+      canAccessPath(
+        { role: "user", permissions: ["admin_resources"] },
+        "/admin/resources",
+      ),
+    ).toBe(true);
+  });
+
   it("keeps voice and search on models page, not advanced", () => {
     expect(pathPermissionKeys("/admin/models")).toEqual([...PERM.modelsPage]);
     expect(pathPermissionKeys("/admin/voice")).toEqual([...PERM.modelsPage]);
@@ -79,6 +92,29 @@ describe("pathPermissionKeys", () => {
     expect(canAccessPath(user, "/experts")).toBe(true);
     expect(canAccessPath(user, "/tasks")).toBe(false);
     expect(canAccessPath(user, "/chat")).toBe(true);
+  });
+
+  it("keeps workflow capabilities independently gated", () => {
+    expect(pathPermissionKeys("/workflows/runs")).toEqual([
+      "workflow_run",
+      "workflow_operate",
+    ]);
+    expect(pathPermissionKeys("/workflows/tasks")).toEqual(["workflow_tasks"]);
+    expect(pathPermissionKeys("/workflows/workflow-id")).toContain(
+      "workflow_edit",
+    );
+    expect(
+      canAccessPath(
+        { role: "user", permissions: ["workflow_tasks"] },
+        "/workflows/tasks",
+      ),
+    ).toBe(true);
+    expect(
+      canAccessPath(
+        { role: "user", permissions: ["workflow_tasks"] },
+        "/workflows/runs",
+      ),
+    ).toBe(false);
   });
 
   it("gates settings modules", () => {

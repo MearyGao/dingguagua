@@ -30,6 +30,18 @@ const NAV_PERMISSION_CHIPS: readonly {
     ],
   },
   {
+    key: "workflows",
+    labelKey: "nav.workflows",
+    permissions: [
+      "workflows",
+      "workflow_edit",
+      "workflow_publish",
+      "workflow_run",
+      "workflow_tasks",
+      "workflow_operate",
+    ],
+  },
+  {
     key: "token-usage",
     labelKey: "nav.tokenUsage",
     permissions: ["token_usage"],
@@ -96,6 +108,11 @@ const NAV_PERMISSION_CHIPS: readonly {
     ],
   },
   {
+    key: "admin-resources",
+    labelKey: "nav.adminResources",
+    permissions: ["admin_resources"],
+  },
+  {
     key: "models",
     labelKey: "nav.models",
     permissions: [
@@ -145,7 +162,13 @@ const NAV_PERMISSION_CHIPS: readonly {
   },
 ];
 
-const DEFAULT_UNGROUPED = ["chat", "experts", "tasks", "token-usage"] as const;
+const DEFAULT_UNGROUPED = [
+  "chat",
+  "experts",
+  "tasks",
+  "workflows",
+  "token-usage",
+] as const;
 
 const PLUGIN_APP_PERM_PREFIX = "plugin_app:";
 
@@ -173,6 +196,7 @@ const DEFAULT_GROUPS: readonly { id: string; items: readonly string[] }[] = [
     id: "admin",
     items: [
       "admin-users",
+      "admin-resources",
       "models",
       "admin-storage",
       "admin-plugins",

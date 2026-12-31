@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import type { OctopUser } from "../api/modules/auth";
 import type { PluginAppItem } from "../api/modules/plugins";
-import { navAllowed, userCan } from "../utils/permissions";
+import { navAllowed, userCan, userCanAny } from "../utils/permissions";
 
 export const EXPANDED_WIDTH = 220;
 export const COLLAPSED_WIDTH = 56;
@@ -59,6 +59,22 @@ function personalizationNavPath(user: OctopUser | null): string {
     if (userCan(user, tab.key)) return tab.path;
   }
   return PERSONALIZATION_NAV_TABS[0].path;
+}
+
+function workflowNavPath(user: OctopUser | null): string {
+  if (
+    userCanAny(user, [
+      "workflows",
+      "workflow_edit",
+      "workflow_publish",
+      "workflow_run",
+    ])
+  ) {
+    return "/workflows";
+  }
+  return userCan(user, "workflow_operate")
+    ? "/workflows/runs"
+    : "/workflows/tasks";
 }
 
 export interface NavItem {
@@ -196,6 +212,7 @@ export const SIDEBAR_NAV_KEYS = [
   "remote-desktop",
   "acp",
   "admin-users",
+  "admin-resources",
   "models",
   "admin-storage",
   "admin-plugins",
@@ -256,6 +273,7 @@ export const SIDEBAR_GROUPED_NAV_KEYS = [
   "remote-desktop",
   "acp",
   "admin-users",
+  "admin-resources",
   "models",
   "admin-storage",
   "admin-plugins",
@@ -305,7 +323,7 @@ export function buildNavSections(
   if (navAllowed(user, "workflows")) {
     topItems.push({
       key: "workflows",
-      path: "/workflows",
+      path: workflowNavPath(user),
       icon: <Workflow size={iconSize} strokeWidth={iconStroke} />,
       labelKey: "nav.workflows",
     });
@@ -443,6 +461,14 @@ export function buildNavSections(
       path: "/admin/users",
       icon: <UsersIcon size={iconSize} strokeWidth={iconStroke} />,
       labelKey: "nav.adminUsers",
+    });
+  }
+  if (navAllowed(user, "admin-resources")) {
+    adminItems.push({
+      key: "admin-resources",
+      path: "/admin/resources",
+      icon: <LayoutGrid size={iconSize} strokeWidth={iconStroke} />,
+      labelKey: "nav.adminResources",
     });
   }
   if (navAllowed(user, "models")) {

@@ -60,6 +60,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -274,6 +275,41 @@ export default function WorkflowsPage() {
   const navigate = useNavigate();
   const timezone = useServerTimezone();
   const { message: feedback } = App.useApp();
+  const currentUser = useCurrentUser();
+  const canList = canAccessKeys(currentUser, [
+    "workflows",
+    "workflow_edit",
+    "workflow_publish",
+    "workflow_run",
+  ]);
+  const canReadRuns = canAccessKeys(currentUser, [
+    "workflow_run",
+    "workflow_operate",
+  ]);
+  const canReadTasks = canAccessKeys(currentUser, ["workflow_tasks"]);
+  const canEdit = canAccessKeys(currentUser, ["workflow_edit"]);
+  const canRun = canAccessKeys(currentUser, ["workflow_run"]);
+  const active = location.pathname.endsWith("/tasks")
+    ? "tasks"
+    : location.pathname.endsWith("/runs")
+    ? "runs"
+    : "mine";
+  const availableTabs = useMemo(
+    () => [
+      ...(canList ? [{ key: "mine", label: "我的工作流" }] : []),
+      ...(canReadRuns ? [{ key: "runs", label: "执行记录" }] : []),
+      ...(canReadTasks ? [{ key: "tasks", label: "我的待办" }] : []),
+    ],
+    [canList, canReadRuns, canReadTasks],
+  );
+  useEffect(() => {
+    if (availableTabs.some((tab) => tab.key === active)) return;
+    const next = availableTabs[0]?.key;
+    if (next)
+      navigate(next === "mine" ? "/workflows" : "/workflows/" + next, {
+        replace: true,
+      });
+  }, [active, availableTabs, navigate]);
   if (runId) return <RunDetail key={runId} id={runId} timezone={timezone} />;
   if (workflowId && workflowId !== "runs" && workflowId !== "tasks")
     return (
@@ -283,11 +319,6 @@ export default function WorkflowsPage() {
         onBack={() => navigate("/workflows")}
       />
     );
-  const active = location.pathname.endsWith("/tasks")
-    ? "tasks"
-    : location.pathname.endsWith("/runs")
-    ? "runs"
-    : "mine";
   const createWorkflow = async () => {
     try {
       const item = await workflowsApi.create({
@@ -307,7 +338,7 @@ export default function WorkflowsPage() {
         activeKey={active}
         className={active === "mine" ? styles.tabsWithActions : undefined}
         tabBarExtraContent={
-          active === "mine" ? (
+          active === "mine" && canEdit ? (
             <Space className={styles.tabActions} wrap>
               <Button
                 icon={<Layers3 size={15} />}
@@ -328,31 +359,36 @@ export default function WorkflowsPage() {
         onChange={(key) =>
           navigate(key === "mine" ? "/workflows" : "/workflows/" + key)
         }
-        items={[
-          { key: "mine", label: "我的工作流" },
-          { key: "runs", label: "执行记录" },
-          { key: "tasks", label: "我的待办" },
-        ]}
+        items={availableTabs}
       />
       {active === "runs" ? (
         <Runs timezone={timezone} />
       ) : active === "tasks" ? (
         <Tasks timezone={timezone} />
-      ) : (
+      ) : canList ? (
         <Definitions
           timezone={timezone}
+          canRun={canRun}
+          canReadRuns={canReadRuns}
+          canReadTasks={canReadTasks}
           onOpen={(id) => navigate("/workflows/" + id)}
         />
-      )}
+      ) : null}
     </div>
   );
 }
 
 function Definitions({
   timezone,
+  canRun,
+  canReadRuns,
+  canReadTasks,
   onOpen,
 }: {
   timezone: string;
+  canRun: boolean;
+  canReadRuns: boolean;
+  canReadTasks: boolean;
   onOpen: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -371,8 +407,8 @@ function Definitions({
     setLoading(true);
     return Promise.all([
       workflowsApi.list(),
-      workflowsApi.runs({ limit: 200 }),
-      workflowsApi.tasks("pending"),
+      canReadRuns ? workflowsApi.runs({ limit: 200 }) : Promise.resolve([]),
+      canReadTasks ? workflowsApi.tasks("pending") : Promise.resolve([]),
     ])
       .then(([definitions, recentRuns, tasks]) => {
         setItems(definitions);
@@ -383,7 +419,7 @@ function Definitions({
         feedback.error(error instanceof Error ? error.message : "列表加载失败"),
       )
       .finally(() => setLoading(false));
-  }, [feedback]);
+  }, [canReadRuns, canReadTasks, feedback]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -588,6 +624,7 @@ function Definitions({
                 onRemove={() => confirmRemoval(item)}
                 onEnabled={(enabled) => void setEnabled(item, enabled)}
                 canEdit={canEdit}
+                canRun={canRun}
               />
             ))}
             {!visible.length && (
@@ -644,6 +681,7 @@ function WorkflowCard({
   onRemove,
   onEnabled,
   canEdit,
+  canRun,
 }: {
   item: WorkflowDefinition;
   onOpen: (id: string) => void;
@@ -651,6 +689,7 @@ function WorkflowCard({
   onRemove: () => void;
   onEnabled: (enabled: boolean) => void;
   canEdit: boolean;
+  canRun: boolean;
 }) {
   const status = item.archived
     ? "已归档"
@@ -747,25 +786,31 @@ function WorkflowCard({
           className={styles.cardActions}
           onClick={(event) => event.stopPropagation()}
         >
-          <Button type="text" icon={<Copy size={13} />} onClick={onCopy}>
-            复制
-          </Button>
-          <Button
-            type="text"
-            icon={<FilePenLine size={13} />}
-            onClick={() => onOpen(item.workflow_id)}
-          >
-            编排
-          </Button>
-          <Button
-            type="text"
-            className={styles.runAction}
-            icon={<Play size={13} />}
-            disabled={!item.enabled || !item.published_version}
-            onClick={() => onOpen(item.workflow_id)}
-          >
-            试运行
-          </Button>
+          {canEdit && (
+            <>
+              <Button type="text" icon={<Copy size={13} />} onClick={onCopy}>
+                复制
+              </Button>
+              <Button
+                type="text"
+                icon={<FilePenLine size={13} />}
+                onClick={() => onOpen(item.workflow_id)}
+              >
+                编排
+              </Button>
+            </>
+          )}
+          {canRun && (
+            <Button
+              type="text"
+              className={styles.runAction}
+              icon={<Play size={13} />}
+              disabled={!item.enabled || !item.published_version}
+              onClick={() => onOpen(item.workflow_id)}
+            >
+              试运行
+            </Button>
+          )}
           {canEdit && (
             <Button
               type="text"
@@ -785,7 +830,10 @@ function WorkflowCard({
 function Editor({ id, onBack }: { id: string; onBack: () => void }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const canEdit = canAccessKeys(useCurrentUser(), ["workflow_edit"]);
+  const user = useCurrentUser();
+  const canEdit = canAccessKeys(user, ["workflow_edit"]);
+  const canPublish = canAccessKeys(user, ["workflow_publish"]);
+  const canRun = canAccessKeys(user, ["workflow_run"]);
   const selectionSubscription = useRef<{ dispose: () => void }>();
   useEffect(() => () => selectionSubscription.current?.dispose(), []);
   const [item, setItem] = useState<WorkflowDefinition>();
@@ -804,17 +852,30 @@ function Editor({ id, onBack }: { id: string; onBack: () => void }) {
     const abort = new AbortController();
     void Promise.all([
       workflowsApi.get(id, abort.signal),
-      workflowsApi.resources(abort.signal),
+      canEdit
+        ? workflowsApi.resources(abort.signal)
+        : Promise.resolve(undefined),
     ])
       .then(([next, data]) => {
         setItem(next);
         setGraph(fromCanvasGraph(toCanvasGraph(next.graph)));
-        setResources(data);
+        if (data) setResources(data);
       })
       .catch((e) => message.error(e instanceof Error ? e.message : "加载失败"));
     return () => abort.abort();
-  }, [id]);
+  }, [canEdit, id]);
   if (!item) return <Spin />;
+  if (!canEdit) {
+    return (
+      <ReadOnlyWorkflow
+        item={item}
+        canPublish={canPublish}
+        canRun={canRun}
+        onBack={onBack}
+        onRun={(runId) => navigate("/workflows/runs/" + runId)}
+      />
+    );
+  }
   const saveDraft = async () => {
     const next = await workflowsApi.save(id, {
       name: item.name,
@@ -960,13 +1021,16 @@ function Editor({ id, onBack }: { id: string; onBack: () => void }) {
           <Tag color="gold">草稿</Tag>
         </div>
         <Space className={styles.editorActions}>
+          {(canEdit || canPublish) && (
+            <Button
+              icon={<History size={15} />}
+              onClick={() => setVersionsOpen(true)}
+            >
+              版本
+            </Button>
+          )}
           <Button
-            icon={<History size={15} />}
-            onClick={() => setVersionsOpen(true)}
-          >
-            版本
-          </Button>
-          <Button
+            style={{ display: canEdit ? undefined : "none" }}
             icon={<ShieldCheck size={15} />}
             onClick={async () => {
               const result = await workflowsApi.validate(id, graph);
@@ -979,6 +1043,7 @@ function Editor({ id, onBack }: { id: string; onBack: () => void }) {
             校验
           </Button>
           <Button
+            style={{ display: canEdit ? undefined : "none" }}
             loading={saving}
             icon={<Save size={15} />}
             onClick={() => void save()}
@@ -986,6 +1051,7 @@ function Editor({ id, onBack }: { id: string; onBack: () => void }) {
             保存草稿
           </Button>
           <Button
+            style={{ display: canEdit ? undefined : "none" }}
             icon={<Play size={15} />}
             disabled={saving}
             onClick={() => void save(true)}
@@ -993,6 +1059,7 @@ function Editor({ id, onBack }: { id: string; onBack: () => void }) {
             试运行
           </Button>
           <Button
+            style={{ display: canRun ? undefined : "none" }}
             disabled={!item.published_version || !item.enabled}
             onClick={() => {
               setRunTest(false);
@@ -1001,7 +1068,11 @@ function Editor({ id, onBack }: { id: string; onBack: () => void }) {
           >
             启动
           </Button>
-          <Button type="primary" onClick={() => setPublish(true)}>
+          <Button
+            type="primary"
+            style={{ display: canPublish ? undefined : "none" }}
+            onClick={() => setPublish(true)}
+          >
             发布
           </Button>
         </Space>
@@ -1165,6 +1236,170 @@ function Editor({ id, onBack }: { id: string; onBack: () => void }) {
           saveDraft={saveDraft}
           onIssues={setIssues}
           onDone={setItem}
+        />
+      )}
+    </div>
+  );
+}
+
+function ReadOnlyWorkflow({
+  item,
+  canPublish,
+  canRun,
+  onBack,
+  onRun,
+}: {
+  item: WorkflowDefinition;
+  canPublish: boolean;
+  canRun: boolean;
+  onBack: () => void;
+  onRun: (runId: string) => void;
+}) {
+  const { modal, message: feedback } = App.useApp();
+  const [runOpen, setRunOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const publishSavedDraft = () => {
+    modal.confirm({
+      title: "发布已保存的工作流草稿？",
+      content: "当前账号没有编辑权限，只会发布现有草稿版本。",
+      okText: "发布",
+      cancelText: "取消",
+      onOk: async () => {
+        setPublishing(true);
+        try {
+          const version = await workflowsApi.publish(
+            item.workflow_id,
+            item.revision,
+            "管理员发布保存的草稿",
+          );
+          feedback.success("已发布 v" + version.version);
+        } catch (error) {
+          feedback.error(error instanceof Error ? error.message : "发布失败");
+          throw error;
+        } finally {
+          setPublishing(false);
+        }
+      },
+    });
+  };
+  return (
+    <div className={styles.editorPage}>
+      <header className={styles.editorToolbar}>
+        <div className={styles.editorHeading}>
+          <Button
+            className={styles.backButton}
+            aria-label="返回工作流列表"
+            icon={<WorkflowIcon size={15} />}
+            onClick={onBack}
+          />
+          <div className={styles.editorIdentity}>
+            <Typography.Title level={5} style={{ margin: 0 }}>
+              {item.name}
+            </Typography.Title>
+            <Typography.Text className={styles.editorMeta}>
+              {item.workflow_id} · v{item.published_version || "未发布"} ·
+              只读查看
+            </Typography.Text>
+          </div>
+          <Tag color={item.enabled ? "green" : "default"}>
+            {item.enabled ? "已启用" : "未启用"}
+          </Tag>
+        </div>
+        <Space className={styles.editorActions}>
+          {canPublish && (
+            <Button
+              icon={<History size={15} />}
+              onClick={() => setVersionsOpen(true)}
+            >
+              版本
+            </Button>
+          )}
+          {canRun &&
+            item.published_version != null &&
+            item.published_version > 0 &&
+            item.enabled && (
+              <Button
+                type="primary"
+                icon={<Play size={15} />}
+                onClick={() => setRunOpen(true)}
+              >
+                启动
+              </Button>
+            )}
+          {canPublish && !item.archived && (
+            <Button
+              type="primary"
+              loading={publishing}
+              onClick={publishSavedDraft}
+            >
+              发布已保存草稿
+            </Button>
+          )}
+        </Space>
+      </header>
+      <div className={styles.readOnlyOverview}>
+        {item.description && (
+          <Card size="small" title="流程说明">
+            <Typography.Paragraph style={{ marginBottom: 0 }}>
+              {item.description}
+            </Typography.Paragraph>
+          </Card>
+        )}
+        <Card
+          size="small"
+          title="流程节点"
+          extra={
+            item.graph.nodes.length +
+            " 个节点 · " +
+            item.graph.edges.length +
+            " 条连接"
+          }
+        >
+          <List
+            dataSource={item.graph.nodes}
+            renderItem={(node, index) => (
+              <List.Item>
+                <List.Item.Meta
+                  avatar={<Tag>{index + 1}</Tag>}
+                  title={
+                    <Space>
+                      <strong>{node.name}</strong>
+                      <Tag>{labels[node.type]}</Tag>
+                    </Space>
+                  }
+                  description={
+                    node.type === "agent"
+                      ? "执行专家：" + String(node.config.agent_id || "未配置")
+                      : node.type === "tool"
+                      ? "业务工具：" + String(node.config.tool_name || "未配置")
+                      : node.type === "approval" || node.type === "supplement"
+                      ? "人机协作节点"
+                      : "流程控制节点"
+                  }
+                />
+              </List.Item>
+            )}
+          />
+          <Alert
+            type="info"
+            showIcon
+            message="当前账号可以查看工作流概要，编辑权限由管理员在用户角色中分配。"
+          />
+        </Card>
+      </div>
+      {versionsOpen && (
+        <VersionsModal
+          id={item.workflow_id}
+          onClose={() => setVersionsOpen(false)}
+        />
+      )}
+      {runOpen && (
+        <RunModal
+          item={item}
+          test={false}
+          onClose={() => setRunOpen(false)}
+          onStart={onRun}
         />
       )}
     </div>
@@ -2386,6 +2621,10 @@ function RunDetail({ id, timezone }: { id: string; timezone: string }) {
 function Tasks({ timezone }: { timezone: string }) {
   const { t } = useTranslation();
   const { message: feedback } = App.useApp();
+  const canViewRun = canAccessKeys(useCurrentUser(), [
+    "workflow_run",
+    "workflow_operate",
+  ]);
   const mascot =
     brandMascot(useBranding()) ?? publicUrl("dingguagua-mascot.png");
   const [status, setStatus] = useState<"pending" | "processed">("pending");
@@ -2568,9 +2807,11 @@ function Tasks({ timezone }: { timezone: string }) {
               </details>
             </div>
             <footer className={styles.taskDetailFooter}>
-              <Link to={"/workflows/runs/" + selected.run_id}>
-                {t("workflows.tasks.viewRun")}
-              </Link>
+              {canViewRun && (
+                <Link to={"/workflows/runs/" + selected.run_id}>
+                  {t("workflows.tasks.viewRun")}
+                </Link>
+              )}
               {selected.status === "pending" && (
                 <Space wrap>
                   {selected.claimed_by == null && (

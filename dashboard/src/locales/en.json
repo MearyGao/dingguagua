@@ -476,6 +476,7 @@
     "newVersionBadgeShort": "NEW",
     "admin": "Admin",
     "adminUsers": "User Management",
+    "adminResources": "Global Resources",
     "adminSso": "Single sign-on",
     "adminMemory": "Memory Settings",
     "adminStorage": "Storage & Sandboxes",
@@ -9213,6 +9214,10 @@
     "adminUsers": {
       "title": "User Management",
       "subtitle": "Manage local accounts and login providers (Generic OIDC, Feishu, WeCom, DingTalk)"
+    },
+    "adminResources": {
+      "title": "Global resource management",
+      "subtitle": "View experts and connectors created by users across the platform"
     },
     "adminSso": {
       "title": "Generic OIDC",

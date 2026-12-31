@@ -4,6 +4,12 @@ import { buildPermissionPickerGroups } from "./permissionPickerLayout";
 const CATALOG = [
   "experts",
   "tasks",
+  "workflows",
+  "workflow_edit",
+  "workflow_publish",
+  "workflow_run",
+  "workflow_tasks",
+  "workflow_operate",
   "token_usage",
   "skills",
   "skill_builtin",
@@ -26,6 +32,7 @@ const CATALOG = [
   "desktop",
   "mobile",
   "users",
+  "admin_resources",
   "user_roles",
   "user_groups",
   "sso_feishu",
@@ -99,9 +106,23 @@ describe("buildPermissionPickerGroups", () => {
         blocks: [
           {
             kind: "chips",
-            keys: ["chat", "experts", "tasks", "token_usage"],
+            keys: ["chat", "experts", "tasks"],
             fixed: ["chat"],
           },
+          {
+            kind: "page",
+            id: "workflows",
+            title: "nav.workflows",
+            keys: [
+              "workflows",
+              "workflow_edit",
+              "workflow_publish",
+              "workflow_run",
+              "workflow_tasks",
+              "workflow_operate",
+            ],
+          },
+          { kind: "chips", keys: ["token_usage"] },
         ],
       },
       {
@@ -185,6 +206,7 @@ describe("buildPermissionPickerGroups", () => {
               "sso_ldap",
             ],
           },
+          { kind: "chips", keys: ["admin_resources"] },
           {
             kind: "page",
             id: "models",
@@ -264,15 +286,29 @@ describe("buildPermissionPickerGroups", () => {
     expect(groups[0]?.blocks).toEqual([
       {
         kind: "chips",
-        keys: ["chat", "experts", "tasks", "token_usage"],
+        keys: ["chat", "experts", "tasks"],
         fixed: ["chat"],
       },
+      {
+        kind: "page",
+        id: "workflows",
+        title: "nav.workflows",
+        keys: [
+          "workflows",
+          "workflow_edit",
+          "workflow_publish",
+          "workflow_run",
+          "workflow_tasks",
+          "workflow_operate",
+        ],
+      },
+      { kind: "chips", keys: ["token_usage"] },
     ]);
     expect(groups[1]?.blocks).toEqual([{ kind: "chips", keys: ["channels"] }]);
     expect(groups[2]?.blocks.map((block) => block.keys[0])).toEqual([
       "providers",
       "users",
-      "storage_backends",
+      "admin_resources",
       "plugins",
       "security_hitl",
       "envs",

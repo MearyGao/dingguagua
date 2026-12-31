@@ -206,3 +206,111 @@ async def test_delete_unused_draft_and_archive_workflow_with_history(tmp_octop_h
             f"{path}/runs", headers=auth, json={"request_id": "new-trial", "is_test": True}
         )
         assert response.status_code == 400
+
+
+async def test_workflow_module_permissions_are_separate(tmp_octop_home):
+    async with octop_client(tmp_octop_home) as (client, _):
+        await bootstrap_admin(client, tmp_octop_home)
+        admin_auth = await auth_header(client)
+        viewer_auth = await create_user(
+            client, admin_auth, username="flow_viewer", permissions=["workflows"]
+        )
+        editor_auth = await create_user(
+            client, admin_auth, username="flow_editor", permissions=["workflow_edit"]
+        )
+        runner_auth = await create_user(
+            client,
+            admin_auth,
+            username="flow_runner",
+            permissions=["workflow_edit", "workflow_publish", "workflow_run"],
+        )
+        run_only_auth = await create_user(
+            client, admin_auth, username="flow_run_only", permissions=["workflow_run"]
+        )
+        task_auth = await create_user(
+            client, admin_auth, username="flow_tasker", permissions=["workflow_tasks"]
+        )
+        operator_auth = await create_user(
+            client, admin_auth, username="flow_operator", permissions=["workflow_operate"]
+        )
+
+        graph = {
+            "nodes": [
+                {"id": "start", "type": "start", "name": "Start"},
+                {"id": "end", "type": "end", "name": "End"},
+            ],
+            "edges": [{"id": "next", "source": "start", "target": "end"}],
+        }
+        created = await client.post(
+            "/api/workflows", headers=admin_auth, json={"name": "Permission flow", "graph": graph}
+        )
+        workflow = created.raise_for_status().json()
+        path = f"/api/workflows/{workflow['workflow_id']}"
+        published = await client.post(
+            path + "/publish", headers=admin_auth, json={"revision": workflow["revision"]}
+        )
+        published.raise_for_status()
+        started = await client.post(
+            path + "/runs", headers=admin_auth, json={"request_id": "permission-seed", "input": {}}
+        )
+        run_id = started.raise_for_status().json()["run_id"]
+
+        assert (await client.get("/api/workflows", headers=viewer_auth)).status_code == 200
+        assert (
+            await client.get("/api/workflows/resources", headers=viewer_auth)
+        ).status_code == 403
+        assert (await client.get("/api/workflows", headers=editor_auth)).status_code == 200
+        assert (
+            await client.get("/api/workflows/resources", headers=editor_auth)
+        ).status_code == 200
+        assert (
+            await client.post("/api/workflows", headers=run_only_auth, json={"name": "Denied"})
+        ).status_code == 403
+        assert (
+            await client.get(
+                "/api/workflows/resources/tools?agent_id=main&server_name=unused",
+                headers=run_only_auth,
+            )
+        ).status_code == 403
+
+        assert (
+            await client.post(
+                path + "/runs",
+                headers=run_only_auth,
+                json={"request_id": "foreign-run", "input": {}},
+            )
+        ).status_code == 404
+
+        own_draft = await client.post(
+            "/api/workflows", headers=runner_auth, json={"name": "Runner flow", "graph": graph}
+        )
+        own_workflow = own_draft.raise_for_status().json()
+        own_path = f"/api/workflows/{own_workflow['workflow_id']}"
+        own_published = await client.post(
+            own_path + "/publish", headers=runner_auth, json={"revision": own_workflow["revision"]}
+        )
+        own_published.raise_for_status()
+        runner_start = await client.post(
+            own_path + "/runs",
+            headers=runner_auth,
+            json={"request_id": "runner-start", "input": {}},
+        )
+        assert runner_start.status_code == 201
+        assert (await client.get("/api/workflows/runs", headers=runner_auth)).status_code == 200
+        assert (await client.get("/api/workflows/tasks", headers=runner_auth)).status_code == 403
+
+        assert (await client.get("/api/workflows/tasks", headers=task_auth)).status_code == 200
+        assert (await client.get("/api/workflows", headers=task_auth)).status_code == 403
+        assert (await client.get("/api/workflows/runs", headers=task_auth)).status_code == 403
+
+        assert (await client.get("/api/workflows/runs", headers=operator_auth)).status_code == 200
+        assert (
+            await client.get(f"/api/workflows/runs/{run_id}", headers=operator_auth)
+        ).status_code == 200
+        assert (
+            await client.post(
+                path + "/runs",
+                headers=operator_auth,
+                json={"request_id": "denied-start", "input": {}},
+            )
+        ).status_code == 403

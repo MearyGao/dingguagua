@@ -439,6 +439,31 @@
   flex-direction: column;
   background: #f7f8f5;
 }
+
+.readOnlyOverview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px;
+  background: #f7f9f7;
+
+  :global(.ant-card) {
+    border-color: #e5ebe6;
+    border-radius: 11px;
+  }
+
+  :global(.ant-card-head-title) {
+    color: #405347;
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  :global(.ant-list-item-meta-title) {
+    margin-bottom: 4px;
+  }
+}
 .editorToolbar {
   z-index: 1;
   display: flex;

@@ -67,6 +67,10 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     {"name": "users", "description": "Admin user management, roles, and user groups."},
     {"name": "workflows", "description": "Publish workflows, start runs, and process human tasks."},
     {
+        "name": "admin-resources",
+        "description": "Read-only administrator overview of user-owned experts and connectors.",
+    },
+    {
         "name": "agents",
         "description": "Create and configure AI agents; start, stop, and inspect runtime status.",
     },

@@ -81,10 +81,11 @@ export const PERM = {
     "captcha",
     "app_config",
   ],
+  adminResources: ["admin_resources"],
   experts: ["experts"],
   tasks: ["tasks"],
   workflows: ["workflows", "workflow_edit", "workflow_publish", "workflow_run"],
-  workflowRuns: ["workflows", "workflow_run", "workflow_operate"],
+  workflowRuns: ["workflow_run", "workflow_operate"],
   workflowTasks: ["workflow_tasks"],
   workflowNavigation: [
     "workflows",
@@ -135,6 +136,7 @@ export const NAV_PERMISSIONS = {
   "remote-phone": PERM.mobile,
   acp: "admin",
   "admin-users": PERM.usersPage,
+  "admin-resources": PERM.adminResources,
   models: PERM.modelsPage,
   "admin-storage": PERM.storage,
   "admin-plugins": PERM.plugins,
@@ -227,6 +229,12 @@ export function userCanKey(
 export function pathPermissionKeys(pathname: string): PermissionKeys | null {
   if (pathname.startsWith("/admin/users") || pathname === "/admin/sso") {
     return PERM.usersPage;
+  }
+  if (
+    pathname === "/admin/resources" ||
+    pathname.startsWith("/admin/resources/")
+  ) {
+    return PERM.adminResources;
   }
   if (
     pathname.startsWith("/admin/models") ||
@@ -369,8 +377,7 @@ export function pathPermissionKeys(pathname: string): PermissionKeys | null {
     return PERM.experts;
   }
   if (pathname === "/workflows/tasks") return PERM.workflowTasks;
-  if (pathname.startsWith("/workflows/runs/"))
-    return [...PERM.workflowRuns, ...PERM.workflowTasks];
+  if (pathname.startsWith("/workflows/runs/")) return PERM.workflowRuns;
   if (pathname === "/workflows/runs") return PERM.workflowRuns;
   if (pathname === "/workflows") return PERM.workflowNavigation;
   if (pathname.startsWith("/workflows/")) return PERM.workflows;

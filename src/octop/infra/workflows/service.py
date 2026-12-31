@@ -212,7 +212,11 @@ def eligible_handler(
 
 def require_run(services: SharedServices, run_id: str, user: User) -> WorkflowRow:
     row = services.workflow_repo.get_run(run_id)
-    if row and (user.is_admin or row["initiator_id"] == user.id):
+    if row and (
+        user.is_admin
+        or row["initiator_id"] == user.id
+        or user_has_permission(user, "workflow_operate")
+    ):
         return row
     # The inbox already carries the approved subset of run data. Do not grant the
     # full workflow definition or execution log to a task candidate automatically.

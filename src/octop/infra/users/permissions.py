@@ -194,6 +194,15 @@ PERMISSIONS: dict[str, PermissionDef] = {
         page_zh="用户",
         page_en="Users",
     ),
+    "admin_resources": _p(
+        "admin_resources",
+        "admin",
+        "全局资源",
+        "Global resources",
+        page="resources",
+        page_zh="资源",
+        page_en="Resources",
+    ),
     # Retired: one chip used to cover every login tab. Still honored on read.
     "sso": _p(
         "sso",

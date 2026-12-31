@@ -98,6 +98,16 @@ def test_categories_match_nav_groups() -> None:
     assert PERMISSIONS["knowledge_settings"].category == "admin"
     assert "knowledge_settings" not in BASELINE_PERMISSIONS
     assert PERMISSIONS["users"].page == "users"
+    assert PERMISSIONS["admin_resources"].page == "resources"
+    assert "admin_resources" not in BASELINE_PERMISSIONS
+    assert {
+        "workflows",
+        "workflow_edit",
+        "workflow_publish",
+        "workflow_run",
+        "workflow_tasks",
+        "workflow_operate",
+    } <= ASSIGNABLE_PERMISSION_KEYS
     assert PERMISSIONS["sso_wecom"].page == "users"
     assert PERMISSIONS["sso_wecom"].label_zh == "企微登录"
     assert not PERMISSIONS["sso"].assignable

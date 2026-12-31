@@ -37,6 +37,7 @@ SIDEBAR_NAV_KEYS = frozenset(
         "remote-desktop",
         "acp",
         "admin-users",
+        "admin-resources",
         "models",
         "admin-memory",
         "admin-storage",
