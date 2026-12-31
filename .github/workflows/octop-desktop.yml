@@ -17,6 +17,8 @@ run-name: 鼎呱呱桌面安装包
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   pull_request:
