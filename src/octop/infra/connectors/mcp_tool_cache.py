@@ -9,7 +9,9 @@ import stat
 from pathlib import Path
 from typing import Any
 
+from langchain_core.messages import ToolCall
 from langchain_core.tools import StructuredTool
+from pydantic import PrivateAttr
 
 # Connection fields that affect the live MCP session (exclude Octop meta like enabled).
 _FINGERPRINT_KEYS = (
@@ -85,6 +87,16 @@ def fingerprint_mcp_spec(spec: dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
+class SharedMcpTool(StructuredTool):
+    _original: Any = PrivateAttr()
+    _invoke_lock: asyncio.Lock = PrivateAttr()
+
+    async def invoke_with_result(self, call: ToolCall) -> Any:
+        """Keep the tool status and structured result for direct workflow calls."""
+        async with self._invoke_lock:
+            return await self._original.ainvoke(call)
+
+
 def wrap_tools_for_shared_use(tools: list[Any], lock: asyncio.Lock) -> list[Any]:
     """Return LangChain ``StructuredTool`` wrappers that serialize invoke/ainvoke.
 
@@ -138,5 +150,8 @@ def wrap_tools_for_shared_use(tools: list[Any], lock: asyncio.Lock) -> list[Any]
         }
         if isinstance(metadata, dict) and metadata:
             st_kwargs["metadata"] = dict(metadata)
-        wrapped.append(StructuredTool(**st_kwargs))
+        shared = SharedMcpTool(**st_kwargs)
+        shared._original = tool
+        shared._invoke_lock = lock
+        wrapped.append(shared)
     return wrapped

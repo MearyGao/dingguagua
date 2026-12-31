@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     from octop.infra.db.services import SharedServices
     from octop.infra.history.trajectory.service import TrajectoryService
     from octop.infra.tailscale import TailscaleManager
+    from octop.infra.workflows.worker import WorkflowWorker
 
 logger = logging.getLogger(__name__)
 
@@ -329,6 +330,7 @@ class AppRuntime:
     proactive_scheduler: ProactiveCareScheduler
     trajectory_service: TrajectoryService | None = None
     bridge_manager: Any | None = None
+    workflow_worker: WorkflowWorker | None = None
 
     def replace_services(self, services: SharedServices, config: OctopConfig) -> None:
         """Retarget all runtime singletons onto a new SharedServices / config.
@@ -726,6 +728,9 @@ class OctopServer:
             token_signer=_sign_user_token,
         )
 
+        from octop.infra.workflows.worker import WorkflowWorker
+
+        workflow_worker = WorkflowWorker(self)
         self.app_runtime = AppRuntime(
             agent_registry=registry,
             gateway=gateway,
@@ -734,7 +739,10 @@ class OctopServer:
             proactive_scheduler=proactive_scheduler,
             trajectory_service=trajectory_service,
             bridge_manager=bridge_mgr,
+            workflow_worker=workflow_worker,
         )
+        if self._serve_background:
+            workflow_worker.start()
         from octop.infra.knowledge.gate import (  # noqa: PLC0415
             warn_if_local_embedding_deps_missing,
         )
@@ -945,6 +953,8 @@ class OctopServer:
             await agently_auth.close()
             if self.app_runtime is not None:
                 rt = self.app_runtime
+                if rt.workflow_worker is not None:
+                    await rt.workflow_worker.stop()
                 await rt.proactive_scheduler.shutdown()
                 await rt.cron_manager.shutdown()
                 await rt.gateway.shutdown()

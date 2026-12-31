@@ -18,6 +18,18 @@ const NAV_PERMISSION_CHIPS: readonly {
   { key: "experts", labelKey: "nav.experts", permissions: ["experts"] },
   { key: "tasks", labelKey: "nav.tasks", permissions: ["tasks"] },
   {
+    key: "workflows",
+    labelKey: "nav.workflows",
+    permissions: [
+      "workflows",
+      "workflow_edit",
+      "workflow_publish",
+      "workflow_run",
+      "workflow_tasks",
+      "workflow_operate",
+    ],
+  },
+  {
     key: "token-usage",
     labelKey: "nav.tokenUsage",
     permissions: ["token_usage"],

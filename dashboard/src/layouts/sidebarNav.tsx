@@ -8,6 +8,7 @@ import {
   Waypoints,
   Link2,
   ChartNetwork,
+  Workflow,
   Cpu,
   Users as UsersIcon,
   Activity,
@@ -183,6 +184,7 @@ export const SIDEBAR_NAV_KEYS = [
   "chat",
   "experts",
   "tasks",
+  "workflows",
   "token-usage",
   "personalization",
   "channels",
@@ -298,6 +300,14 @@ export function buildNavSections(
       path: "/tasks",
       icon: <Timer size={iconSize} strokeWidth={iconStroke} />,
       labelKey: "nav.tasks",
+    });
+  }
+  if (navAllowed(user, "workflows")) {
+    topItems.push({
+      key: "workflows",
+      path: "/workflows",
+      icon: <Workflow size={iconSize} strokeWidth={iconStroke} />,
+      labelKey: "nav.workflows",
     });
   }
   if (navAllowed(user, "token-usage")) {

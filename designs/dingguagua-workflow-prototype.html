@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>鼎呱呱 · 工作流交互原型</title>
+    <link rel="icon" href="../dashboard/public/dingguagua-logo.png" />
+    <link rel="stylesheet" href="dingguagua-workflow-prototype.css" />
+    <script src="dingguagua-workflow-prototype.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#flows" aria-label="鼎呱呱工作流首页">
+          <img
+            src="../dashboard/public/dingguagua-logo.png"
+            alt="鼎呱呱 Logo"
+          />
+          <span>鼎呱呱</span>
+        </a>
+        <div class="workspace-switch">
+          <span class="workspace-letter">鼎</span
+          ><span>我的工作空间<small>企业工作台</small></span>
+        </div>
+        <div class="nav-group-label">工作空间</div>
+        <div class="context-nav">
+          <span data-icon="message"></span><span>对话</span>
+        </div>
+        <div class="context-nav">
+          <span data-icon="users"></span><span>专家</span>
+        </div>
+        <div class="context-nav">
+          <span data-icon="folder"></span><span>知识库</span>
+        </div>
+        <div class="nav-group-label workflow-label">工作流</div>
+        <nav class="workflow-nav" aria-label="工作流导航">
+          <a href="#flows" data-nav="flows"
+            ><span data-icon="workflow"></span><span>我的工作流</span></a
+          >
+          <a href="#records" data-nav="records"
+            ><span data-icon="list"></span><span>执行记录</span></a
+          >
+          <a href="#tasks" data-nav="tasks"
+            ><span data-icon="inbox"></span><span>我的待办</span
+            ><b id="nav-task-count">3</b></a
+          >
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="prototype-note">
+            <i></i><span>交互原型 · 示例数据</span>
+          </div>
+          <button class="reset-demo" data-action="reset">
+            <span data-icon="refresh"></span><span>重置演示</span>
+          </button>
+          <div class="profile">
+            <span class="avatar">李</span
+            ><span>李明<small>流程管理员</small></span
+            ><span class="profile-dot"></span>
+          </div>
+        </div>
+      </aside>
+      <main class="main-shell" id="app"></main>
+    </div>
+    <div class="modal-root" id="modal-root"></div>
+    <div
+      class="toast-stack"
+      id="toast-stack"
+      role="status"
+      aria-live="polite"
+    ></div>
+  </body>
+</html>

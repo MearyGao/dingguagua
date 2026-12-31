@@ -65,6 +65,7 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     {"name": "auth", "description": "Sign in, sign out, and manage the current user profile."},
     {"name": "health", "description": "Liveness probe for load balancers and monitoring."},
     {"name": "users", "description": "Admin user management, roles, and user groups."},
+    {"name": "workflows", "description": "Publish workflows, start runs, and process human tasks."},
     {
         "name": "agents",
         "description": "Create and configure AI agents; start, stop, and inspect runtime status.",
